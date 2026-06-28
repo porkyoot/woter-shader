@@ -62,8 +62,8 @@ fixed4 frag(v2f i) : SV_Target
     // ── Base color ─────────────────────────────────────────────
     #ifdef _USE_REFRACTION
     float2 screenUV   = i.screenPos.xy / i.screenPos.w;
-    float3 refractDir = refract(-v, n, 1.0 / _IOR);
-    half3  waterCol   = tex2D(_WoterGrabTex, screenUV + refractDir.xz * _RefractionScale).rgb * _WaterColor.rgb;
+    float2 refrOffset = n.xz * (1.0 - 1.0 / _IOR) * _RefractionScale;
+    half3  waterCol   = tex2D(_WoterGrabTex, screenUV + refrOffset).rgb * _WaterColor.rgb;
     half   alpha      = 1.0;
     #else
     half3  waterCol = _WaterColor.rgb;
@@ -83,7 +83,12 @@ fixed4 frag(v2f i) : SV_Target
     alpha    = max(alpha, fresnel * _ReflStrength);
     #endif
 
+    // Refraction path is always opaque; transparent path respects _Opacity
+    #ifdef _USE_REFRACTION
+    fixed4 c = fixed4(waterCol, 1.0);
+    #else
     fixed4 c = fixed4(waterCol, alpha * _Opacity);
+    #endif
     UNITY_APPLY_FOG(i.fogCoord, c);
     return c;
 }

@@ -23,7 +23,7 @@ Shader "Woter/WoterShoder PC"
         [Header(Refraction)]
         [Toggle(_USE_REFRACTION)] _UseRefraction ("Enable Refraction", Float) = 0.0
         _IOR             ("Index of Refraction", Range(1.0, 2.5)) = 1.333
-        _RefractionScale ("Distortion Scale",    Range(0, 0.5))   = 0.1
+        _RefractionScale ("Distortion Scale",    Range(0, 2.0))   = 0.5
 
         [Header(Reflections)]
         [Toggle(_USE_REFLECTIONS)] _UseReflections ("Enable Reflections", Float) = 1.0
