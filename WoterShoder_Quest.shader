@@ -31,9 +31,9 @@ Shader "Woter/WoterShoder Quest"
         [Toggle(_USE_REFLECTIONS)] _UseReflections ("Enable Reflections", Float) = 1.0
         _ReflStrength  ("Reflection Strength", Range(0, 1)) = 0.5
 
-        [Header(Ripple Feature)]
-        [Toggle(_USE_RIPPLES)] _UseRipples ("Enable Ripples (Requires Manager)", Float) = 0.0
-        _RippleStrength ("Ripple Amplitude", Range(0, 2)) = 0.5
+        [Header(Dynamics Feature)]
+        [Toggle(_USE_DYNAMICS)] _UseDynamics ("Enable Dynamics (Requires Manager)", Float) = 0.0
+        _RippleStrength ("Dynamic Amplitude", Range(0, 2)) = 0.5
     }
 
     SubShader
@@ -60,14 +60,16 @@ Shader "Woter/WoterShoder Quest"
             #pragma multi_compile_instancing
 
             #pragma shader_feature _USE_REFLECTIONS
-            #pragma shader_feature _USE_RIPPLES
+            #pragma shader_feature _USE_DYNAMICS
             #pragma shader_feature _USE_DETAIL_WAVES
 
             // 2 waves instead of 3 — saves ~30% vertex ALU
             #define WOTER_WAVE_COUNT 2
-            #define WOTER_RIPPLES
+            #define _USE_DYNAMICS
             #include "WoterShoder.cginc"
             #include "AutoLight.cginc"
+
+            float  _UseDynamics;
 
             struct appdata
             {
@@ -80,7 +82,7 @@ Shader "Woter/WoterShoder Quest"
                 float4 pos      : SV_POSITION;
                 float3 normal   : TEXCOORD0;
                 float3 worldPos : TEXCOORD1;
-                #ifdef _USE_RIPPLES
+                #ifdef _USE_DYNAMICS
                 float3 rippleData : TEXCOORD3; // xy = gradient, z = height
                 #endif
                 UNITY_FOG_COORDS(2)
@@ -98,9 +100,9 @@ Shader "Woter/WoterShoder Quest"
 
                 SumWaves(wp, wd, _WindStrength, _Viscosity, o.worldPos, o.normal);
 
-                #ifdef _USE_RIPPLES
+                #ifdef _USE_DYNAMICS
                 RippleOut rip = (RippleOut)0;
-                if (_UseRipples > 0.5)
+                if (_UseDynamics > 0.5)
                 {
                     rip = ComputeRipples(wp.xz, _Viscosity);
                 }
@@ -120,10 +122,10 @@ Shader "Woter/WoterShoder Quest"
                 float3 n = i.normal;
                 float2 wd = normalize(_WindDir.xy);
                 #ifdef _USE_DETAIL_WAVES
-                n.xz    -= CalculateDetailWavesGradient(i.worldPos.xz, wd, _WindStrength, _Viscosity);
+                n.xz    -= CalculateDetailNoiseGradient(i.worldPos.xz, _Time.y * _DetailSpeed);
                 #endif
 
-                #ifdef _USE_RIPPLES
+                #ifdef _USE_DYNAMICS
                 n.xz    -= i.rippleData.xy;
                 #endif
 

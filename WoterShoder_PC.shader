@@ -24,8 +24,8 @@ Shader "Woter/WoterShoder PC"
         [Header(Detail Ripples Feature)]
         [Toggle(_USE_DETAIL_WAVES)] _UseDetailWaves ("Enable Detail Ripples", Float) = 0.0
         _DetailAmplitude ("Detail Amplitude", Range(0, 2)) = 1.0
-        _DetailScale     ("Detail Scale",     Range(0.1, 50)) = 1.0
-        _DetailSpeed     ("Detail Speed",     Range(0, 3)) = 1.5
+        _DetailScale     ("Detail Scale",     Range(0.1, 5)) = 1.0
+        _DetailSpeed     ("Detail Speed",     Range(0, 5)) = 1.5
 
         [Header(Depth Feature)]
         [Toggle(_USE_DEPTH)] _UseDepth ("Enable Depth Blending", Float) = 1.0
@@ -37,9 +37,9 @@ Shader "Woter/WoterShoder PC"
         _ReflStrength  ("Reflection Strength", Range(0, 1)) = 0.6
         _FresnelPow    ("Fresnel Power", Range(1, 10))   = 4.0
 
-        [Header(Ripple Feature)]
-        [Toggle(_USE_RIPPLES)] _UseRipples ("Enable Ripples (Requires Manager)", Float) = 0.0
-        _RippleStrength ("Ripple Amplitude", Range(0, 2)) = 0.5
+        [Header(Dynamics Feature)]
+        [Toggle(_USE_DYNAMICS)] _UseDynamics ("Enable Dynamics (Requires Manager)", Float) = 0.0
+        _RippleStrength ("Dynamic Amplitude", Range(0, 2)) = 0.5
     }
 
     SubShader
@@ -62,14 +62,16 @@ Shader "Woter/WoterShoder PC"
 
             #pragma shader_feature _USE_DEPTH
             #pragma shader_feature _USE_REFLECTIONS
-            #pragma shader_feature _USE_RIPPLES
+            #pragma shader_feature _USE_DYNAMICS
             #pragma shader_feature _USE_DETAIL_WAVES
 
-            #define WOTER_RIPPLES
+            #define _USE_DYNAMICS
             #include "WoterShoder.cginc"
             #include "AutoLight.cginc"
 
             sampler2D _CameraDepthTexture;
+
+            float  _UseDynamics;
 
             struct appdata
             {
@@ -83,7 +85,7 @@ Shader "Woter/WoterShoder PC"
                 float3 normal     : TEXCOORD0;
                 float3 worldPos   : TEXCOORD1;
                 float4 screenPos  : TEXCOORD2;
-                #ifdef _USE_RIPPLES
+                #ifdef _USE_DYNAMICS
                 float3 rippleData : TEXCOORD3; // xy = gradient, z = height
                 #endif
                 UNITY_FOG_COORDS(4)
@@ -101,9 +103,9 @@ Shader "Woter/WoterShoder PC"
 
                 SumWaves(wp, wd, _WindStrength, _Viscosity, o.worldPos, o.normal);
 
-                #ifdef _USE_RIPPLES
+                #ifdef _USE_DYNAMICS
                 RippleOut rip = (RippleOut)0;
-                if (_UseRipples > 0.5)
+                if (_UseDynamics > 0.5)
                 {
                     rip = ComputeRipples(wp.xz, _Viscosity);
                 }
@@ -124,10 +126,10 @@ Shader "Woter/WoterShoder PC"
                 float3 n = i.normal;
                 float2 wd = normalize(_WindDir.xy);
                 #ifdef _USE_DETAIL_WAVES
-                n.xz    -= CalculateDetailWavesGradient(i.worldPos.xz, wd, _WindStrength, _Viscosity);
+                n.xz    -= CalculateDetailNoiseGradient(i.worldPos.xz, _Time.y * _DetailSpeed);
                 #endif
 
-                #ifdef _USE_RIPPLES
+                #ifdef _USE_DYNAMICS
                 n.xz    -= i.rippleData.xy;
                 #endif
 

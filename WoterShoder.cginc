@@ -94,45 +94,37 @@ void SumWaves(float3 wp, float2 wdir, float wstr, float visc,
     nrm = normalize(cross(B, T));
 }
 
-// ── Detail Waves Gradient helper (Centimeter Scale) ────────────
-float2 CalculateDetailWavesGradient(float2 xz, float2 wdir, float wstr, float visc)
+// ── Procedural Pool Noise Ripples helper (Centimeter Scale) ────
+// Warps coordinates recursively using trigonometric cross-feedback (fBm)
+// This simulates hundreds of overlapping wave frequencies naturally and dynamically.
+float SampleWaterNoise(float2 uv, float time)
 {
-    float2 grad = float2(0, 0);
-
-    // Domain Warping: distorts coordinates dynamically to add turbulent noise
-    float  time = _Time.y * _DetailSpeed;
-    float2 warp = float2(
-        sin(xz.y * 12.0 + time * 0.8),
-        cos(xz.x * 12.0 - time * 0.8)
-    ) * 0.05 * _DetailScale;
-    xz += warp;
-
-    float detA = wstr * 0.001 * _DetailAmplitude;
-    float detL = (wstr * 0.02 + 0.03) * _DetailScale;
-
-    // Irrational/Golden ratio distributions to prevent grid/geometric repeating patterns
-    float rScale[3] = { 1.0,  0.618, 0.382 };
-    float rSpeed[3] = { 1.0,  1.414, 2.236 }; // sqrt(1), sqrt(2), sqrt(5)
-    float rAngle[3] = { 0.15, 1.85,  4.13  };
-
-    [unroll] for (int j = 0; j < 3; j++)
+    float2 p = uv;
+    float2 i = p;
+    float c = 0.0;
+    float w = 1.0;
+    
+    [unroll] for (int n = 1; n <= 4; n++)
     {
-        float sa, ca;
-        sincos(rAngle[j], sa, ca);
-        float2 d = float2(wdir.x * ca - wdir.y * sa,
-                          wdir.x * sa + wdir.y * ca);
-
-        float k = WTAU / (detL * rScale[j] + 1e-4);
-        float w = sqrt(WG * k);
-        float A = detA * rScale[j];
-        
-        float p = k * dot(d, xz) - w * _Time.y * _DetailSpeed * rSpeed[j];
-        float s, c;
-        sincos(p, s, c);
-        
-        grad += A * k * d * c;
+        float t = time * (1.0 + n * 0.4);
+        i = p + float2(cos(t - i.y) + sin(t + i.x), sin(t - i.x) + cos(t + i.y));
+        c += sin(length(i)) * w;
+        p *= 1.7; // irrational scale breaks grid tiling
+        w *= 0.52; // amplitude decay
     }
-    return grad;
+    return c;
+}
+
+float2 CalculateDetailNoiseGradient(float2 uv, float time)
+{
+    float2 coord = uv * 2.0 * _DetailScale;
+    float eps = 0.015;
+    
+    float h  = SampleWaterNoise(coord, time);
+    float hx = SampleWaterNoise(coord + float2(eps, 0.0), time);
+    float hz = SampleWaterNoise(coord + float2(0.0, eps), time);
+    
+    return float2(hx - h, hz - h) * (_DetailAmplitude * 0.04 / eps);
 }
 
 float3 SampleReflectionProbe(float3 reflDir)
@@ -168,7 +160,7 @@ float3 CalculateWaterLighting(float3 n, float3 l, float3 lightColor)
 }
 
 // ── Parametric Point-Source Ripples ─────────────────────────────
-#ifdef WOTER_RIPPLES
+#if defined(WOTER_RIPPLES) || defined(_USE_DYNAMICS)
 
 #ifndef WOTER_MAX_RIPPLES
     #define WOTER_MAX_RIPPLES 8

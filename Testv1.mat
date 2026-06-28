@@ -15,8 +15,8 @@ Material:
   - _USE_DEPTH
   - _USE_DETAIL_WAVES
   - _USE_REFLECTIONS
+  m_InvalidKeywords:
   - _USE_RIPPLES
-  m_InvalidKeywords: []
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
@@ -68,10 +68,10 @@ Material:
     - _BumpScale: 1
     - _Cutoff: 0.5
     - _DepthStrength: 1.2
-    - _DetailAmplitude: 1
+    - _DetailAmplitude: 2
     - _DetailNormalMapScale: 1
-    - _DetailScale: 0.35
-    - _DetailSpeed: 3.59
+    - _DetailScale: 2.4
+    - _DetailSpeed: 1.45
     - _DstBlend: 0
     - _EdgeFoam: 0.07
     - _FoamThreshold: 0.178
@@ -92,13 +92,14 @@ Material:
     - _UVSec: 0
     - _UseDepth: 1
     - _UseDetailWaves: 1
+    - _UseDynamics: 0
     - _UseReflections: 1
     - _UseRipples: 1
-    - _Viscosity: 0.0284
+    - _Viscosity: 0.0151
     - _WaveAmplitude: 1.71
-    - _WaveScale: 0.58
-    - _WaveSpeed: 0.25
-    - _WindStrength: 0.32
+    - _WaveScale: 0.61
+    - _WaveSpeed: 0.45
+    - _WindStrength: 0.12
     - _ZWrite: 1
     m_Colors:
     - _Color: {r: 1, g: 1, b: 1, a: 1}
