@@ -21,6 +21,12 @@ Shader "Woter/WoterShoder Quest"
         _WindStrength  ("Wind Strength",  Range(0, 5))    = 1.0
         _Viscosity     ("Viscosity",      Range(0, 0.05)) = 0.002
 
+        [Header(Detail Ripples Feature)]
+        [Toggle(_USE_DETAIL_WAVES)] _UseDetailWaves ("Enable Detail Ripples", Float) = 0.0
+        _DetailAmplitude ("Detail Amplitude", Range(0, 2)) = 1.0
+        _DetailScale     ("Detail Scale",     Range(0.1, 5)) = 1.0
+        _DetailSpeed     ("Detail Speed",     Range(0, 5)) = 1.5
+
         [Header(Reflection Feature)]
         [Toggle(_USE_REFLECTIONS)] _UseReflections ("Enable Reflections", Float) = 1.0
         _ReflStrength  ("Reflection Strength", Range(0, 1)) = 0.5
@@ -55,6 +61,7 @@ Shader "Woter/WoterShoder Quest"
 
             #pragma shader_feature _USE_REFLECTIONS
             #pragma shader_feature _USE_RIPPLES
+            #pragma shader_feature _USE_DETAIL_WAVES
 
             // 2 waves instead of 3 — saves ~30% vertex ALU
             #define WOTER_WAVE_COUNT 2
@@ -73,7 +80,7 @@ Shader "Woter/WoterShoder Quest"
                 float4 pos      : SV_POSITION;
                 float3 normal   : TEXCOORD0;
                 float3 worldPos : TEXCOORD1;
-                #ifdef _USE_RIPPLES_ON
+                #ifdef _USE_RIPPLES
                 float3 rippleData : TEXCOORD3; // xy = gradient, z = height
                 #endif
                 UNITY_FOG_COORDS(2)
@@ -91,7 +98,7 @@ Shader "Woter/WoterShoder Quest"
 
                 SumWaves(wp, wd, _WindStrength, _Viscosity, o.worldPos, o.normal);
 
-                #ifdef _USE_RIPPLES_ON
+                #ifdef _USE_RIPPLES
                 RippleOut rip = (RippleOut)0;
                 if (_UseRipples > 0.5)
                 {
@@ -110,11 +117,17 @@ Shader "Woter/WoterShoder Quest"
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
 
-                float3 n = normalize(i.normal);
-                #ifdef _USE_RIPPLES_ON
-                n.xz    -= i.rippleData.xy;
-                n        = normalize(n);
+                float3 n = i.normal;
+                float2 wd = normalize(_WindDir.xy);
+                #ifdef _USE_DETAIL_WAVES
+                n.xz    -= CalculateDetailWavesGradient(i.worldPos.xz, wd, _WindStrength, _Viscosity);
                 #endif
+
+                #ifdef _USE_RIPPLES
+                n.xz    -= i.rippleData.xy;
+                #endif
+
+                n = normalize(n);
 
                 float3 v = normalize(_WorldSpaceCameraPos - i.worldPos);
                 float3 l = normalize(_WorldSpaceLightPos0.xyz);
@@ -126,10 +139,9 @@ Shader "Woter/WoterShoder Quest"
                 waterCol *= CalculateWaterLighting(n, l, _LightColor0.rgb);
 
                 // ── Cheap reflections — squared Fresnel curve (SRP) ──
-                #ifdef _USE_REFLECTIONS_ON
+                #ifdef _USE_REFLECTIONS
                 float3 refl   = reflect(-v, n);
-                float4 env    = UNITY_SAMPLE_TEXCUBE(unity_SpecCube0, refl);
-                float3 envCol = DecodeHDR(env, unity_SpecCube0_HDR);
+                float3 envCol = SampleReflectionProbe(refl);
 
                 float fresnel = CalculateFresnelQuest(n, v);
                 waterCol = lerp(waterCol, envCol, fresnel * _ReflStrength);

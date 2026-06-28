@@ -36,6 +36,10 @@ float  _ReflStrength;
 float  _FresnelPow;
 float  _UseRipples;
 
+float  _DetailAmplitude;
+float  _DetailScale;
+float  _DetailSpeed;
+
 // ── Gerstner Wave Physics ──────────────────────────────────────
 struct WaveOut { float3 offset, tangent, binormal; };
 
@@ -86,7 +90,55 @@ void SumWaves(float3 wp, float2 wdir, float wstr, float visc,
         T   += w.tangent;
         B   += w.binormal;
     }
+
     nrm = normalize(cross(B, T));
+}
+
+// ── Detail Waves Gradient helper (Centimeter Scale) ────────────
+float2 CalculateDetailWavesGradient(float2 xz, float2 wdir, float wstr, float visc)
+{
+    float2 grad = float2(0, 0);
+
+    // Domain Warping: distorts coordinates dynamically to add turbulent noise
+    float  time = _Time.y * _DetailSpeed;
+    float2 warp = float2(
+        sin(xz.y * 12.0 + time * 0.8),
+        cos(xz.x * 12.0 - time * 0.8)
+    ) * 0.05 * _DetailScale;
+    xz += warp;
+
+    float detA = wstr * 0.001 * _DetailAmplitude;
+    float detL = (wstr * 0.02 + 0.03) * _DetailScale;
+
+    // Irrational/Golden ratio distributions to prevent grid/geometric repeating patterns
+    float rScale[3] = { 1.0,  0.618, 0.382 };
+    float rSpeed[3] = { 1.0,  1.414, 2.236 }; // sqrt(1), sqrt(2), sqrt(5)
+    float rAngle[3] = { 0.15, 1.85,  4.13  };
+
+    [unroll] for (int j = 0; j < 3; j++)
+    {
+        float sa, ca;
+        sincos(rAngle[j], sa, ca);
+        float2 d = float2(wdir.x * ca - wdir.y * sa,
+                          wdir.x * sa + wdir.y * ca);
+
+        float k = WTAU / (detL * rScale[j] + 1e-4);
+        float w = sqrt(WG * k);
+        float A = detA * rScale[j];
+        
+        float p = k * dot(d, xz) - w * _Time.y * _DetailSpeed * rSpeed[j];
+        float s, c;
+        sincos(p, s, c);
+        
+        grad += A * k * d * c;
+    }
+    return grad;
+}
+
+float3 SampleReflectionProbe(float3 reflDir)
+{
+    float4 env = UNITY_SAMPLE_TEXCUBE(unity_SpecCube0, reflDir);
+    return DecodeHDR(env, unity_SpecCube0_HDR);
 }
 
 // ── Beer-Lambert Absorption ────────────────────────────────────

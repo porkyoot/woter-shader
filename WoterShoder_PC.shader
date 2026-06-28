@@ -21,6 +21,12 @@ Shader "Woter/WoterShoder PC"
         _WindStrength  ("Wind Strength",  Range(0, 5))    = 1.0
         _Viscosity     ("Viscosity",      Range(0, 0.05)) = 0.002
 
+        [Header(Detail Ripples Feature)]
+        [Toggle(_USE_DETAIL_WAVES)] _UseDetailWaves ("Enable Detail Ripples", Float) = 0.0
+        _DetailAmplitude ("Detail Amplitude", Range(0, 2)) = 1.0
+        _DetailScale     ("Detail Scale",     Range(0.1, 50)) = 1.0
+        _DetailSpeed     ("Detail Speed",     Range(0, 3)) = 1.5
+
         [Header(Depth Feature)]
         [Toggle(_USE_DEPTH)] _UseDepth ("Enable Depth Blending", Float) = 1.0
         _DeepColor     ("Deep Color",    Color)          = (0.05, 0.2, 0.45, 0.95)
@@ -57,6 +63,7 @@ Shader "Woter/WoterShoder PC"
             #pragma shader_feature _USE_DEPTH
             #pragma shader_feature _USE_REFLECTIONS
             #pragma shader_feature _USE_RIPPLES
+            #pragma shader_feature _USE_DETAIL_WAVES
 
             #define WOTER_RIPPLES
             #include "WoterShoder.cginc"
@@ -76,7 +83,7 @@ Shader "Woter/WoterShoder PC"
                 float3 normal     : TEXCOORD0;
                 float3 worldPos   : TEXCOORD1;
                 float4 screenPos  : TEXCOORD2;
-                #ifdef _USE_RIPPLES_ON
+                #ifdef _USE_RIPPLES
                 float3 rippleData : TEXCOORD3; // xy = gradient, z = height
                 #endif
                 UNITY_FOG_COORDS(4)
@@ -94,7 +101,7 @@ Shader "Woter/WoterShoder PC"
 
                 SumWaves(wp, wd, _WindStrength, _Viscosity, o.worldPos, o.normal);
 
-                #ifdef _USE_RIPPLES_ON
+                #ifdef _USE_RIPPLES
                 RippleOut rip = (RippleOut)0;
                 if (_UseRipples > 0.5)
                 {
@@ -114,11 +121,17 @@ Shader "Woter/WoterShoder PC"
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
 
-                float3 n = normalize(i.normal);
-                #ifdef _USE_RIPPLES_ON
-                n.xz    -= i.rippleData.xy;
-                n        = normalize(n);
+                float3 n = i.normal;
+                float2 wd = normalize(_WindDir.xy);
+                #ifdef _USE_DETAIL_WAVES
+                n.xz    -= CalculateDetailWavesGradient(i.worldPos.xz, wd, _WindStrength, _Viscosity);
                 #endif
+
+                #ifdef _USE_RIPPLES
+                n.xz    -= i.rippleData.xy;
+                #endif
+
+                n = normalize(n);
 
                 float3 v = normalize(_WorldSpaceCameraPos - i.worldPos);
                 float3 l = normalize(_WorldSpaceLightPos0.xyz);
@@ -127,7 +140,7 @@ Shader "Woter/WoterShoder PC"
                 float3 waterCol = _WaterColor.rgb;
                 float  alpha    = _WaterColor.a;
 
-                #ifdef _USE_DEPTH_ON
+                #ifdef _USE_DEPTH
                 float2 suv   = i.screenPos.xy / i.screenPos.w;
                 float  scene = LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, suv));
                 float  depth = max(0, scene - i.screenPos.w);
@@ -140,10 +153,9 @@ Shader "Woter/WoterShoder PC"
                 waterCol *= CalculateWaterLighting(n, l, _LightColor0.rgb);
 
                 // ── Reflections (SRP) ──
-                #ifdef _USE_REFLECTIONS_ON
+                #ifdef _USE_REFLECTIONS
                 float3 refl   = reflect(-v, n);
-                float4 env    = UNITY_SAMPLE_TEXCUBE(unity_SpecCube0, refl);
-                float3 envCol = DecodeHDR(env, unity_SpecCube0_HDR);
+                float3 envCol = SampleReflectionProbe(refl);
 
                 float fresnel = CalculateFresnel(n, v, _FresnelPow);
                 waterCol = lerp(waterCol, envCol, fresnel * _ReflStrength);

@@ -8,10 +8,14 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Testv1
-  m_Shader: {fileID: 4800000, guid: 80217ae9b9a9b5b3a89e3066fb022291, type: 3}
+  m_Shader: {fileID: 4800000, guid: 27e3130ef19d7d05d83ac4ef4b3415c9, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
+  m_ValidKeywords:
+  - _USE_DEPTH
+  - _USE_DETAIL_WAVES
+  - _USE_REFLECTIONS
+  - _USE_RIPPLES
   m_InvalidKeywords: []
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
@@ -64,7 +68,10 @@ Material:
     - _BumpScale: 1
     - _Cutoff: 0.5
     - _DepthStrength: 1.2
+    - _DetailAmplitude: 1
     - _DetailNormalMapScale: 1
+    - _DetailScale: 0.35
+    - _DetailSpeed: 3.59
     - _DstBlend: 0
     - _EdgeFoam: 0.07
     - _FoamThreshold: 0.178
@@ -77,13 +84,16 @@ Material:
     - _OcclusionStrength: 1
     - _Opacity: 0.809
     - _Parallax: 0.02
-    - _ReflStrength: 0.232
+    - _ReflStrength: 0.932
     - _RippleStrength: 0.5
     - _SmoothnessTextureChannel: 0
     - _SpecularHighlights: 1
     - _SrcBlend: 1
     - _UVSec: 0
-    - _UseRipples: 0
+    - _UseDepth: 1
+    - _UseDetailWaves: 1
+    - _UseReflections: 1
+    - _UseRipples: 1
     - _Viscosity: 0.0284
     - _WaveAmplitude: 1.71
     - _WaveScale: 0.58
