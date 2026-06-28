@@ -122,7 +122,7 @@ Shader "Woter/WoterShoder Quest"
                 float3 n = i.normal;
                 float2 wd = normalize(_WindDir.xy);
                 #ifdef _USE_DETAIL_WAVES
-                n.xz    -= CalculateDetailNoiseGradient(i.worldPos.xz, _Time.y * _DetailSpeed);
+                n.xz    -= CalculateDetailNoiseGradient(i.worldPos.xz, _Time.y * _DetailSpeed, i.worldPos);
                 #endif
 
                 #ifdef _USE_DYNAMICS

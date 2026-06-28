@@ -97,34 +97,49 @@ void SumWaves(float3 wp, float2 wdir, float wstr, float visc,
 // ── Procedural Pool Noise Ripples helper (Centimeter Scale) ────
 // Warps coordinates recursively using trigonometric cross-feedback (fBm)
 // This simulates hundreds of overlapping wave frequencies naturally and dynamically.
-float SampleWaterNoise(float2 uv, float time)
+float SampleWaterNoise(float2 uv, float time, float speed, float dist)
 {
     float2 p = uv;
     float2 i = p;
     float c = 0.0;
     float w = 1.0;
     
-    [unroll] for (int n = 1; n <= 4; n++)
+    // Scale damping with detail scale to suppress aliasing when waves are tiny/frequent
+    float scaleFactor = max(1.0, _DetailScale);
+    
+    [unroll] for (int n = 1; n <= 2; n++) // 2 iterations: 50% faster, highly optimized
     {
-        float t = time * (1.0 + n * 0.4);
+        float t = time * (1.0 + n * 0.5);
         i = p + float2(cos(t - i.y) + sin(t + i.x), sin(t - i.x) + cos(t + i.y));
-        c += sin(length(i)) * w;
-        p *= 1.7; // irrational scale breaks grid tiling
-        w *= 0.52; // amplitude decay
+        
+        // Dynamic low-pass damping: suppresses high-frequency octaves at high speeds and further distances
+        float damp = exp(-0.1 * n * speed) * exp(-0.08 * n * dist * scaleFactor);
+        c += sin(length(i)) * w * damp;
+        
+        p *= 2.1;  // wider gap for 2 octaves
+        w *= 0.45; // amplitude decay
     }
     return c;
 }
 
-float2 CalculateDetailNoiseGradient(float2 uv, float time)
+float2 CalculateDetailNoiseGradient(float2 uv, float time, float3 worldPos)
 {
+    float dist = distance(_WorldSpaceCameraPos, worldPos);
+    
+    // Wider distance-scaled epsilon (widens filter kernel to smooth out gradients at a distance)
+    float scaleFactor = max(1.0, _DetailScale);
+    float eps = 0.02 + dist * 0.008 * scaleFactor;
+    
     float2 coord = uv * 2.0 * _DetailScale;
-    float eps = 0.015;
     
-    float h  = SampleWaterNoise(coord, time);
-    float hx = SampleWaterNoise(coord + float2(eps, 0.0), time);
-    float hz = SampleWaterNoise(coord + float2(0.0, eps), time);
+    float h  = SampleWaterNoise(coord, time, _DetailSpeed, dist);
+    float hx = SampleWaterNoise(coord + float2(eps, 0.0), time, _DetailSpeed, dist);
+    float hz = SampleWaterNoise(coord + float2(0.0, eps), time, _DetailSpeed, dist);
     
-    return float2(hx - h, hz - h) * (_DetailAmplitude * 0.04 / eps);
+    // Faster distance fade: smoothly transitions micro ripples to flat surface by 15 meters
+    float fade = saturate(1.0 - dist * 0.065); 
+    
+    return float2(hx - h, hz - h) * (_DetailAmplitude * fade * 0.04 / eps);
 }
 
 float3 SampleReflectionProbe(float3 reflDir)

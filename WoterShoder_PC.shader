@@ -24,7 +24,7 @@ Shader "Woter/WoterShoder PC"
         [Header(Detail Ripples Feature)]
         [Toggle(_USE_DETAIL_WAVES)] _UseDetailWaves ("Enable Detail Ripples", Float) = 0.0
         _DetailAmplitude ("Detail Amplitude", Range(0, 2)) = 1.0
-        _DetailScale     ("Detail Scale",     Range(0.1, 5)) = 1.0
+        _DetailScale     ("Detail Scale",     Range(0.1, 20)) = 1.0
         _DetailSpeed     ("Detail Speed",     Range(0, 5)) = 1.5
 
         [Header(Depth Feature)]
@@ -126,7 +126,7 @@ Shader "Woter/WoterShoder PC"
                 float3 n = i.normal;
                 float2 wd = normalize(_WindDir.xy);
                 #ifdef _USE_DETAIL_WAVES
-                n.xz    -= CalculateDetailNoiseGradient(i.worldPos.xz, _Time.y * _DetailSpeed);
+                n.xz    -= CalculateDetailNoiseGradient(i.worldPos.xz, _Time.y * _DetailSpeed, i.worldPos);
                 #endif
 
                 #ifdef _USE_DYNAMICS
