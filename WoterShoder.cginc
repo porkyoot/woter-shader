@@ -29,9 +29,6 @@ float4 _WindDir;
 float  _WindStrength;
 float  _Viscosity;
 
-fixed4 _DeepColor;
-float  _DepthStrength;
-
 float  _ReflStrength;
 float  _FresnelPow;
 float  _UseRipples;
@@ -148,11 +145,6 @@ float3 SampleReflectionProbe(float3 reflDir)
     return DecodeHDR(env, unity_SpecCube0_HDR);
 }
 
-// ── Beer-Lambert Absorption ────────────────────────────────────
-float3 BeerAbsorb(float3 shallow, float3 deep, float depth, float str)
-{
-    return lerp(shallow, deep, saturate(1.0 - exp(-depth * str)));
-}
 
 // ── Schlick Fresnel Curves ─────────────────────────────────────
 float CalculateFresnel(float3 n, float3 v, float pw)
