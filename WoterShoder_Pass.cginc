@@ -15,9 +15,14 @@ struct appdata
 struct v2f
 {
     float4 pos      : SV_POSITION;
-    float3 normal   : TEXCOORD0;
+    half3  normal   : TEXCOORD0;
     float3 worldPos : TEXCOORD1;
+    #ifdef _USE_REFRACTION
+    float4 screenPos : TEXCOORD2;
+    UNITY_FOG_COORDS(3)
+    #else
     UNITY_FOG_COORDS(2)
+    #endif
     UNITY_VERTEX_OUTPUT_STEREO
 };
 
@@ -33,6 +38,9 @@ v2f vert(appdata v)
     SumWaves(wp, wd, _WindStrength, _Viscosity, o.worldPos, o.normal);
 
     o.pos = mul(UNITY_MATRIX_VP, float4(o.worldPos, 1.0));
+    #ifdef _USE_REFRACTION
+    o.screenPos = ComputeGrabScreenPos(o.pos);
+    #endif
     UNITY_TRANSFER_FOG(o, o.pos);
     return o;
 }
@@ -47,22 +55,30 @@ fixed4 frag(v2f i) : SV_Target
     #endif
     n = normalize(n);
 
-    float3 v = normalize(_WorldSpaceCameraPos - i.worldPos);
-    float3 l = normalize(_WorldSpaceLightPos0.xyz);
+    float3 v    = normalize(_WorldSpaceCameraPos - i.worldPos);
+    float3 l    = normalize(_WorldSpaceLightPos0.xyz);
+    float  NdotV = saturate(dot(n, v));
 
-    float3 waterCol = _WaterColor.rgb;
-    float  alpha    = _WaterColor.a;
-
+    // ── Base color ─────────────────────────────────────────────
+    #ifdef _USE_REFRACTION
+    float2 screenUV   = i.screenPos.xy / i.screenPos.w;
+    float3 refractDir = refract(-v, n, 1.0 / _IOR);
+    half3  waterCol   = tex2D(_WoterGrabTex, screenUV + refractDir.xz * _RefractionScale).rgb * _WaterColor.rgb;
+    half   alpha      = 1.0;
+    #else
+    half3  waterCol = _WaterColor.rgb;
+    half   alpha    = _WaterColor.a;
     waterCol *= CalculateWaterLighting(n, l, _LightColor0.rgb);
+    #endif
 
+    // ── Reflections ────────────────────────────────────────────
     #ifdef _USE_REFLECTIONS
     #ifdef WOTER_CHEAP_FRESNEL
-    float fresnel = CalculateFresnelCheap(n, v);
+    half fresnel = CalculateFresnelCheap(NdotV, _FresnelBias, _FresnelScale);
     #else
-    float fresnel = CalculateFresnel(n, v, _FresnelPow);
+    half fresnel = CalculateFresnel(NdotV, _FresnelBias, _FresnelScale, _FresnelPow);
     #endif
-    float3 refl   = reflect(-v, n);
-    float3 envCol = SampleReflectionProbe(refl);
+    half3 envCol = SampleReflectionProbe(reflect(-v, n));
     waterCol = lerp(waterCol, envCol, fresnel * _ReflStrength);
     alpha    = max(alpha, fresnel * _ReflStrength);
     #endif

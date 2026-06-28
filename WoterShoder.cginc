@@ -25,7 +25,15 @@ float  _WindStrength;
 float  _Viscosity;
 
 float  _ReflStrength;
+float  _FresnelBias;
+float  _FresnelScale;
 float  _FresnelPow;
+
+#ifdef _USE_REFRACTION
+sampler2D _WoterGrabTex;
+float     _RefractionScale;
+float     _IOR;
+#endif
 
 // ── Gerstner Wave ──────────────────────────────────────────────
 struct WaveOut { float3 offset, tangent, binormal; };
@@ -129,15 +137,17 @@ float3 SampleReflectionProbe(float3 reflDir)
 }
 
 // ── Fresnel ────────────────────────────────────────────────────
-float CalculateFresnel(float3 n, float3 v, float pw)
+// Schlick: bias = min reflectivity (R0), scale = max reflectivity, pw = transition sharpness
+half CalculateFresnel(float NdotV, float bias, float scale, float pw)
 {
-    return pow(1.0 - saturate(dot(n, v)), pw);
+    return bias + (scale - bias) * pow(1.0 - NdotV, pw);
 }
 
-float CalculateFresnelCheap(float3 n, float3 v)
+// Cheap x² approximation for mobile
+half CalculateFresnelCheap(float NdotV, float bias, float scale)
 {
-    float f = 1.0 - saturate(dot(n, v));
-    return f * f;
+    float f = 1.0 - NdotV;
+    return bias + (scale - bias) * f * f;
 }
 
 // ── Lighting ───────────────────────────────────────────────────

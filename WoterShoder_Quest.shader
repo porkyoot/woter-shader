@@ -22,7 +22,9 @@ Shader "Woter/WoterShoder Quest"
 
         [Header(Reflections)]
         [Toggle(_USE_REFLECTIONS)] _UseReflections ("Enable Reflections", Float) = 1.0
-        _ReflStrength ("Reflection Strength", Range(0, 1)) = 0.5
+        _ReflStrength  ("Reflection Strength", Range(0, 1)) = 0.5
+        _FresnelBias   ("Min Reflectivity",    Range(0, 1)) = 0.02
+        _FresnelScale  ("Max Reflectivity",    Range(0, 1)) = 1.0
     }
 
     SubShader
@@ -47,8 +49,8 @@ Shader "Woter/WoterShoder Quest"
             #pragma multi_compile_fwdbase
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
-            #pragma shader_feature _USE_REFLECTIONS
-            #pragma shader_feature _USE_RIPPLES
+            #pragma shader_feature_local _USE_REFLECTIONS
+            #pragma shader_feature_local _USE_RIPPLES
             #define WOTER_WAVE_COUNT 2
             #define WOTER_CHEAP_FRESNEL
             #include "WoterShoder_Pass.cginc"

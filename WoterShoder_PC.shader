@@ -20,10 +20,17 @@ Shader "Woter/WoterShoder PC"
         _RippleScale     ("Ripple Scale",     Range(0.1, 5)) = 1.0
         _RippleSpeed     ("Ripple Speed",     Range(0, 5))   = 1.5
 
+        [Header(Refraction)]
+        [Toggle(_USE_REFRACTION)] _UseRefraction ("Enable Refraction", Float) = 0.0
+        _IOR             ("Index of Refraction", Range(1.0, 2.5)) = 1.333
+        _RefractionScale ("Distortion Scale",    Range(0, 0.5))   = 0.1
+
         [Header(Reflections)]
         [Toggle(_USE_REFLECTIONS)] _UseReflections ("Enable Reflections", Float) = 1.0
-        _ReflStrength ("Reflection Strength", Range(0, 1)) = 0.6
-        _FresnelPow   ("Fresnel Power",       Range(1, 10)) = 4.0
+        _ReflStrength  ("Reflection Strength",  Range(0, 1))  = 0.6
+        _FresnelBias   ("Min Reflectivity",      Range(0, 1)) = 0.02
+        _FresnelScale  ("Max Reflectivity",      Range(0, 1)) = 1.0
+        _FresnelPow    ("Transition Sharpness",  Range(1, 10)) = 5.0
     }
 
     SubShader
@@ -32,6 +39,8 @@ Shader "Woter/WoterShoder PC"
         Blend SrcAlpha OneMinusSrcAlpha
         ZWrite On
         LOD 300
+
+        GrabPass { "_WoterGrabTex" }
 
         Pass
         {
@@ -43,8 +52,9 @@ Shader "Woter/WoterShoder PC"
             #pragma multi_compile_fwdbase
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
-            #pragma shader_feature _USE_REFLECTIONS
-            #pragma shader_feature _USE_RIPPLES
+            #pragma shader_feature_local _USE_REFLECTIONS
+            #pragma shader_feature_local _USE_RIPPLES
+            #pragma shader_feature_local _USE_REFRACTION
             #include "WoterShoder_Pass.cginc"
             ENDCG
         }
