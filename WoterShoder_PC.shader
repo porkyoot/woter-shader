@@ -1,30 +1,39 @@
 // ╔═══════════════════════════════════════════════════════════════╗
-// ║  WoterShoder V3 — Reflections                                ║
-// ║  Adds cubemap reflections from scene probe + Schlick Fresnel ║
-// ║  +1 cubemap sample, ~8 ALU over V2. Still very cheap.        ║
+// ║  WoterShoder PC — High-End Desktop Water                     ║
+// ║  Combines Waves, Depth-based Transparency, Reflections, and    ║
+// ║  Interactive Ripples into a single shader.                   ║
+// ║  Toggle features on/off in the material inspector as needed.  ║
 // ╚═══════════════════════════════════════════════════════════════╝
 
-Shader "Woter/V3 - Reflect"
+Shader "Woter/WoterShoder PC"
 {
     Properties
     {
-        [Header(Color)]
-        _ShallowColor  ("Shallow Color", Color)          = (0.2, 0.75, 0.85, 0.8)
-        _DeepColor     ("Deep Color",    Color)          = (0.05, 0.2, 0.45, 0.95)
-        _DepthStrength ("Depth Falloff", Range(0.01, 5)) = 0.5
+        [Header(Base Settings)]
+        _WaterColor    ("Base (Shallow) Color", Color)    = (0.2, 0.75, 0.85, 0.8)
         _Opacity       ("Max Opacity",   Range(0, 1))    = 1.0
 
-        [Header(Reflection)]
-        _ReflStrength  ("Strength",      Range(0, 1))    = 0.6
-        _FresnelPow    ("Fresnel Power", Range(1, 10))   = 4.0
-
-        [Header(Motion)]
+        [Header(Waves Settings)]
         _WaveAmplitude ("Wave Amplitude", Range(0, 5))    = 1.0
         _WaveScale     ("Wave Scale",     Range(0.1, 10)) = 1.0
         _WaveSpeed     ("Wave Speed",     Range(0, 5))    = 1.0
         _WindDir       ("Wind Direction", Vector)         = (0.7, 0.7, 0, 0)
         _WindStrength  ("Wind Strength",  Range(0, 5))    = 1.0
         _Viscosity     ("Viscosity",      Range(0, 0.05)) = 0.002
+
+        [Header(Depth Feature)]
+        [Toggle(_USE_DEPTH)] _UseDepth ("Enable Depth Blending", Float) = 1.0
+        _DeepColor     ("Deep Color",    Color)          = (0.05, 0.2, 0.45, 0.95)
+        _DepthStrength ("Depth Falloff", Range(0.01, 5)) = 0.5
+
+        [Header(Reflection Feature)]
+        [Toggle(_USE_REFLECTIONS)] _UseReflections ("Enable Reflections", Float) = 1.0
+        _ReflStrength  ("Reflection Strength", Range(0, 1)) = 0.6
+        _FresnelPow    ("Fresnel Power", Range(1, 10))   = 4.0
+
+        [Header(Ripple Feature)]
+        [Toggle(_USE_RIPPLES)] _UseRipples ("Enable Ripples (Requires Manager)", Float) = 0.0
+        _RippleStrength ("Ripple Amplitude", Range(0, 2)) = 0.5
     }
 
     SubShader
@@ -45,17 +54,15 @@ Shader "Woter/V3 - Reflect"
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
 
+            #pragma shader_feature _USE_DEPTH
+            #pragma shader_feature _USE_REFLECTIONS
+            #pragma shader_feature _USE_RIPPLES
+
+            #define WOTER_RIPPLES
             #include "WoterShoder.cginc"
-            #include "Lighting.cginc"
             #include "AutoLight.cginc"
 
             sampler2D _CameraDepthTexture;
-
-            fixed4 _ShallowColor, _DeepColor;
-            float  _DepthStrength, _Opacity;
-            float  _ReflStrength, _FresnelPow;
-            float4 _WindDir;
-            float  _WindStrength, _Viscosity;
 
             struct appdata
             {
@@ -65,11 +72,14 @@ Shader "Woter/V3 - Reflect"
 
             struct v2f
             {
-                float4 pos       : SV_POSITION;
-                float3 normal    : TEXCOORD0;
-                float3 worldPos  : TEXCOORD1;
-                float4 screenPos : TEXCOORD2;
-                UNITY_FOG_COORDS(3)
+                float4 pos        : SV_POSITION;
+                float3 normal     : TEXCOORD0;
+                float3 worldPos   : TEXCOORD1;
+                float4 screenPos  : TEXCOORD2;
+                #ifdef _USE_RIPPLES_ON
+                float3 rippleData : TEXCOORD3; // xy = gradient, z = height
+                #endif
+                UNITY_FOG_COORDS(4)
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
@@ -84,6 +94,16 @@ Shader "Woter/V3 - Reflect"
 
                 SumWaves(wp, wd, _WindStrength, _Viscosity, o.worldPos, o.normal);
 
+                #ifdef _USE_RIPPLES_ON
+                RippleOut rip = (RippleOut)0;
+                if (_UseRipples > 0.5)
+                {
+                    rip = ComputeRipples(wp.xz, _Viscosity);
+                }
+                o.worldPos.y   += rip.height;
+                o.rippleData    = float3(rip.grad, rip.height);
+                #endif
+
                 o.pos       = mul(UNITY_MATRIX_VP, float4(o.worldPos, 1.0));
                 o.screenPos = ComputeScreenPos(o.pos);
                 UNITY_TRANSFER_FOG(o, o.pos);
@@ -95,34 +115,42 @@ Shader "Woter/V3 - Reflect"
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
 
                 float3 n = normalize(i.normal);
+                #ifdef _USE_RIPPLES_ON
+                n.xz    -= i.rippleData.xy;
+                n        = normalize(n);
+                #endif
+
                 float3 v = normalize(_WorldSpaceCameraPos - i.worldPos);
                 float3 l = normalize(_WorldSpaceLightPos0.xyz);
 
-                // ── Depth ──────────────────────────────────────
+                // ── Color & Opacity (SRP) ──
+                float3 waterCol = _WaterColor.rgb;
+                float  alpha    = _WaterColor.a;
+
+                #ifdef _USE_DEPTH_ON
                 float2 suv   = i.screenPos.xy / i.screenPos.w;
                 float  scene = LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, suv));
                 float  depth = max(0, scene - i.screenPos.w);
 
-                // ── Water color (Beer's Law) ───────────────────
-                float3 waterCol = BeerAbsorb(_ShallowColor.rgb, _DeepColor.rgb,
-                                             depth, _DepthStrength);
-                float3 ambient  = ShadeSH9(float4(n, 1.0));
-                float3 lighting = max(ambient + (dot(n, l) * 0.5 + 0.5) * _LightColor0.rgb, 0.08);
-                waterCol *= lighting;
+                waterCol = BeerAbsorb(_WaterColor.rgb, _DeepColor.rgb, depth, _DepthStrength);
+                alpha    = lerp(_WaterColor.a, _DeepColor.a, saturate(depth * _DepthStrength));
+                #endif
 
-                // ── Reflection (scene probe) ───────────────────
+                // ── Lighting (SRP) ──
+                waterCol *= CalculateWaterLighting(n, l, _LightColor0.rgb);
+
+                // ── Reflections (SRP) ──
+                #ifdef _USE_REFLECTIONS_ON
                 float3 refl   = reflect(-v, n);
                 float4 env    = UNITY_SAMPLE_TEXCUBE(unity_SpecCube0, refl);
                 float3 envCol = DecodeHDR(env, unity_SpecCube0_HDR);
 
-                float fresnel = Fresnel(n, v, _FresnelPow);
+                float fresnel = CalculateFresnel(n, v, _FresnelPow);
                 waterCol = lerp(waterCol, envCol, fresnel * _ReflStrength);
+                alpha    = max(alpha, fresnel * _ReflStrength);
+                #endif
 
-                // ── Opacity ────────────────────────────────────
-                float alpha = lerp(_ShallowColor.a, _DeepColor.a, saturate(depth * _DepthStrength)) * _Opacity;
-                alpha = max(alpha, fresnel * _ReflStrength); // reflective = visible
-
-                fixed4 c = fixed4(waterCol, alpha);
+                fixed4 c = fixed4(waterCol, alpha * _Opacity);
                 UNITY_APPLY_FOG(i.fogCoord, c);
                 return c;
             }

@@ -1,12 +1,14 @@
 // ╔═══════════════════════════════════════════════════════════════╗
-// ║  WoterShoder.cginc — Shared water physics                   ║
+// ║  WoterShoder.cginc — Shared water physics & modular helpers  ║
 // ║  Approximative real-world fluid dynamics, dirt cheap on GPU  ║
+// ║  Enforces Single Responsibility Principle (SRP) & DRY style   ║
 // ╚═══════════════════════════════════════════════════════════════╝
 
 #ifndef WOTER_SHODER_INCLUDED
 #define WOTER_SHODER_INCLUDED
 
 #include "UnityCG.cginc"
+#include "Lighting.cginc"
 
 // ── Config ─────────────────────────────────────────────────────
 #ifndef WOTER_WAVE_COUNT
@@ -16,24 +18,31 @@
 static const float WG   = 9.81;     // gravitational acceleration (m/s²)
 static const float WTAU = 6.283185; // 2π
 
-// ── Gerstner Wave ──────────────────────────────────────────────
-//
-// Trochoidal surface wave with analytical partial derivatives.
-//
-// Physics used:
-//   Dispersion:  ω = √(g·k)        deep-water approximation
-//   Damping:     A' = A·e^(-ν·k²)  viscosity kills short waves first
-//   Steepness:   Q = S/(k·A)       prevents folding artifacts
-//
-// Returns displacement + tangent/binormal for normal reconstruction.
+// ── Unified Uniform Declarations (DRY) ─────────────────────────
+fixed4 _WaterColor;     // Base Color (used as Shallow Color when depth is enabled)
+float  _Opacity;
 
+float  _WaveAmplitude;  // artist multiplier on wave height
+float  _WaveScale;      // artist multiplier on wavelength
+float  _WaveSpeed;      // artist multiplier on animation speed
+float4 _WindDir;
+float  _WindStrength;
+float  _Viscosity;
+
+fixed4 _DeepColor;
+float  _DepthStrength;
+
+float  _ReflStrength;
+float  _FresnelPow;
+float  _UseRipples;
+
+// ── Gerstner Wave Physics ──────────────────────────────────────
 struct WaveOut { float3 offset, tangent, binormal; };
 
 WaveOut GerstnerWave(float2 xz, float A, float wlen, float2 dir,
                      float steep, float visc, float t)
 {
     WaveOut o;
-
     float k  = WTAU / wlen;
     float w  = sqrt(WG * k);
     float2 d = normalize(dir);
@@ -53,16 +62,6 @@ WaveOut GerstnerWave(float2 xz, float A, float wlen, float2 dir,
 }
 
 // ── Wave Summation ─────────────────────────────────────────────
-//
-// N Gerstner waves following a simplified Pierson-Moskowitz spectrum.
-// Each wave: shorter, weaker, rotated — mimicking real ocean statistics.
-// Wind magnitude scales amplitude & wavelength; direction steers the swell.
-// _WaveAmplitude and _WaveScale multiply on top for direct artistic control.
-
-float _WaveAmplitude; // artist multiplier on wave height
-float _WaveScale;     // artist multiplier on wavelength
-float _WaveSpeed;     // artist multiplier on animation speed
-
 void SumWaves(float3 wp, float2 wdir, float wstr, float visc,
               out float3 pos, out float3 nrm)
 {
@@ -91,41 +90,39 @@ void SumWaves(float3 wp, float2 wdir, float wstr, float visc,
 }
 
 // ── Beer-Lambert Absorption ────────────────────────────────────
-// Exponential light decay through a participating medium.
-// Different wavelengths absorb at different rates → colored water.
-
 float3 BeerAbsorb(float3 shallow, float3 deep, float depth, float str)
 {
     return lerp(shallow, deep, saturate(1.0 - exp(-depth * str)));
 }
 
-// ── Schlick Fresnel ────────────────────────────────────────────
-// R(θ) ≈ R₀ + (1-R₀)(1-cosθ)^p
-// Reflection strength increases at grazing angles.
-
-float Fresnel(float3 n, float3 v, float pw)
+// ── Schlick Fresnel Curves ─────────────────────────────────────
+float CalculateFresnel(float3 n, float3 v, float pw)
 {
     return pow(1.0 - saturate(dot(n, v)), pw);
 }
 
-// ── Parametric Point-Source Ripples ─────────────────────────────
-//
-// Analytical solution to the 2D wave equation for a point impulse:
-//   h(r,t) = A · r^(-½) · sin(k·r - ω·t) · e^(-γ·t)
-//
-// The 1/√r term is geometric spreading (energy conservation).
-// Damping γ = ν·k² + natural decay — viscous fluids kill ripples fast.
-//
-// No render texture, no extra camera — pure math.
-// Pass source positions via Udon (SetGlobalVectorArray).
+float CalculateFresnelQuest(float3 n, float3 v)
+{
+    float f = 1.0 - saturate(dot(n, v));
+    return f * f; // Cheap x² approximation
+}
 
+// ── Dynamic Lighting Model ─────────────────────────────────────
+float3 CalculateWaterLighting(float3 n, float3 l, float3 lightColor)
+{
+    float3 ambient = ShadeSH9(float4(n, 1.0));
+    float  NdotL   = dot(n, l) * 0.5 + 0.5; // Half-Lambert
+    return max(ambient + NdotL * lightColor, 0.08);
+}
+
+// ── Parametric Point-Source Ripples ─────────────────────────────
 #ifdef WOTER_RIPPLES
 
 #ifndef WOTER_MAX_RIPPLES
     #define WOTER_MAX_RIPPLES 8
 #endif
 
-float4 _RippleSources[WOTER_MAX_RIPPLES]; // xy = position, z = birth time, w = amplitude
+float4 _RippleSources[WOTER_MAX_RIPPLES]; // xy = pos, z = birth time, w = amp
 int    _RippleCount;
 float  _RippleStrength;
 
@@ -134,7 +131,6 @@ struct RippleOut { float height; float2 grad; };
 RippleOut ComputeRipples(float2 xz, float visc)
 {
     RippleOut r = (RippleOut)0;
-
     float rk = 18.0;
     float rw = sqrt(WG * rk);
 
@@ -142,8 +138,6 @@ RippleOut ComputeRipples(float2 xz, float visc)
     {
         float t    = _Time.y - _RippleSources[i].z;
         float amp  = _RippleSources[i].w * _RippleStrength;
-
-        // Branchless activation — 1 when valid, 0 otherwise
         float live = step(0.01, t) * step(t, 8.0) * step(i + 0.5, (float)_RippleCount);
 
         float2 dv   = xz - _RippleSources[i].xy;
@@ -156,14 +150,11 @@ RippleOut ComputeRipples(float2 xz, float visc)
         float s, c;
         sincos(phase, s, c);
 
-        float h  = live * amp * sprd * decay * s;
-        float dH = live * amp * sprd * decay * rk * c;
-
-        r.height += h;
-        r.grad   += dH * dhat;
+        r.height += live * amp * sprd * decay * s;
+        r.grad   += live * amp * sprd * decay * rk * c * dhat;
     }
     return r;
 }
-
 #endif // WOTER_RIPPLES
+
 #endif // WOTER_SHODER_INCLUDED
