@@ -1,4 +1,49 @@
-*.meta
-nvjob-water-shaders-v2
-Uber-Stylized-Water
-water-shader
+# ==============================================================================
+# Unity + VRChat + 3D + Garde-fou (.gitignore) — Canonical Standard
+# ==============================================================================
+
+# Unity ephemeral directories & generated IDE files
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.pdb
+*.mdb
+mono_crash.*
+sysinfo.txt
+.vs/
+
+# VRChat / VRCFury / NDMF / Quest temporary output
+/[Aa]ssets/VRCQuestToolsOutput*
+/[Aa]ssets/com.vrcfury.temp*
+/[Aa]ssets/_VRCFury*
+/[Pp]ackages/com.vrcfury.temp*
+ClientSimStorage/
+.audiolink_pipeline/
+
+# 3D authoring backups & autosaves
+*.blend1
+*.blend2
+*.blend3
+*.blend@
+*_autosave_*.spp
+*.spp.bak
+*.fbm/
+
+# Garde-fou cache
+.garde-fou-cache/
+.DS_Store
+Thumbs.db

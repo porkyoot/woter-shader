@@ -1,0 +1,11 @@
+{
+  "name": "is.pig.woter-shoder",
+  "displayName": "Etoile: WoterShoder",
+  "version": "1.0.0",
+  "unity": "2022.3",
+  "description": "Personal PC & Quest stylized water shader suite with interactive ripple manager and planar reflections.",
+  "author": {
+    "name": "etoile"
+  },
+  "vpmDependencies": {}
+}

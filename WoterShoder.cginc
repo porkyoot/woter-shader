@@ -29,10 +29,41 @@ float  _FresnelBias;
 float  _FresnelScale;
 float  _FresnelPow;
 
-#ifdef _USE_REFRACTION
+float4 _SpecularColor;
+float  _SpecularPower;
+float  _SpecularStrength;
+
+#if defined(_USE_DEPTH) || defined(_USE_FOAM) || defined(_USE_SSR)
+UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
+#endif
+
+#ifdef _USE_DEPTH
+float4 _DeepColor;
+float  _DepthRange;
+float  _DepthEdgeFade;
+#endif
+
+#ifdef _USE_FOAM
+float4 _FoamColor;
+float  _FoamCrestThreshold;
+float  _FoamCrestRange;
+float  _IntersectionRange;
+float  _IntersectionStrength;
+#endif
+
+#if defined(_USE_REFRACTION) || defined(_USE_SSR)
 sampler2D _WoterGrabTex;
-float     _RefractionScale;
-float     _IOR;
+#endif
+
+#ifdef _USE_REFRACTION
+float _RefractionScale;
+float _IOR;
+#endif
+
+#ifdef _USE_SSR
+float _SSRSteps;
+float _SSRStepLen;
+float _SSRThickness;
 #endif
 
 // ── Gerstner Wave ──────────────────────────────────────────────
