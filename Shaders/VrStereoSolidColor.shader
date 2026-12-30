@@ -1,4 +1,4 @@
-Shader "Custom/StereoUnlit"
+Shader "Etoile/WoterShoder/VrStereoSolidColor"
 {
     Properties { _Color ("Base Color", Color) = (1, 1, 1, 1) }
     SubShader

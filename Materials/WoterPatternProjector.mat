@@ -13,6 +13,7 @@ Material:
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords:
   - _PROJECTORMODE_DEPTHVOLUME
+  - _SHADOWMODE_REALTIME
   - _WOTER_ANIMATION_ON
   - _WOTER_DYNAMIC_DISPLACEMENT_ON
   m_InvalidKeywords:
@@ -27,6 +28,10 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _BakedShadowMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _DistortionLUT:
         m_Texture: {fileID: 2800000, guid: c518d3c78be13caeaaad0ba90be8b2ac, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -50,15 +55,20 @@ Material:
     - _NormalCutoff: 0.1
     - _ProjectorMode: 0
     - _RippleStrength: 1
+    - _ShadowMode: 1
+    - _ShadowStrength: 0.92
     - _SunInfluence: 0.55
     - _SyncWithCompanion: 1
+    - _Viscosity: 1
+    - _WaterIOR: 1.3333
     - _WaterSurfaceY: -0.15
     - _WaveSpeed: 1
     - _WaveTiling: 0.24
     - _WindAngleDeg: 28
     - _ZTest: 8
     m_Colors:
-    - _CausticColor: {r: 0.58, g: 0.88, b: 1, a: 1}
+    - _BakedShadowBounds: {r: 0, g: 0, b: 0, a: 0}
+    - _CausticColor: {r: 0.6125546, g: 0.90827686, b: 0.9753279, a: 1}
     - _CompanionGuidA: {r: 29998, g: 12307, b: 9258, a: 45452}
     - _CompanionGuidB: {r: 27518, g: 1773, b: 2481, a: 27954}
   m_BuildTextureStacks: []

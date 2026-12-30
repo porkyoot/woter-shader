@@ -123,7 +123,8 @@ namespace Is.Pig.WoterShoder
                         Mathf.Min((x + 0.5f) * invSize, 1.0f - (x + 0.5f) * invSize),
                         Mathf.Min((y + 0.5f) * invSize, 1.0f - (y + 0.5f) * invSize));
                     float sponge = Mathf.Lerp(Mathf.Clamp01(edgeDist / 0.08f), 1.0f, p.EdgeBounce);
-                    float damping = p.Damping * Mathf.Lerp(0.86f, 1.0f, sponge);
+                    float effDamping = FluidOpticsAndViscosityMath.ComputeViscousWakeDamping(p.Damping, p.Viscosity);
+                    float damping = effDamping * Mathf.Lerp(0.86f, 1.0f, sponge);
 
                     float hNext = (2.0f * grid.Curr[idx] - grid.Prev[idx] + p.PropagationSpeedSq * lap) * damping;
                     grid.Next[idx] = Mathf.Clamp(hNext, -1.25f, 1.25f);

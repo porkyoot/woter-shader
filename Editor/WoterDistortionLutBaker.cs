@@ -27,7 +27,7 @@ namespace Is.Pig.WoterShoder.Editor
 
         public static string ResolveDefaultLutAssetPath()
         {
-            Shader shader = Shader.Find("Etoile/WoterShoder/DirectionalTint");
+            Shader shader = Shader.Find(WoterCompanionMaterialLocator.SurfaceShaderName);
             string shaderPath = shader != null ? AssetDatabase.GetAssetPath(shader) : string.Empty;
             if (!string.IsNullOrEmpty(shaderPath))
             {

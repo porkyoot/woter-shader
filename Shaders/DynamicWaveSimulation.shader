@@ -1,4 +1,4 @@
-Shader "Hidden/WoterShoder/DynamicWaveSim"
+Shader "Hidden/WoterShoder/DynamicWaveSimulation"
 {
     Properties
     {

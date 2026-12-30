@@ -39,7 +39,7 @@ namespace Is.Pig.WoterShoder
             if (_stateA != null && _stateA.width == res && _simMaterial != null) return true;
 
             Release();
-            Shader simShader = Shader.Find("Hidden/WoterShoder/DynamicWaveSim");
+            Shader simShader = Shader.Find("Hidden/WoterShoder/DynamicWaveSimulation");
             if (simShader == null) return false;
 
             _simMaterial = new Material(simShader) { hideFlags = HideFlags.HideAndDontSave };
@@ -53,9 +53,11 @@ namespace Is.Pig.WoterShoder
         {
             if (_simMaterial == null || _stateA == null) return;
 
-            _simMaterial.SetFloat(PropagationId, input.Params.PropagationSpeedSq);
-            _simMaterial.SetFloat(DampingId, input.Params.Damping);
-            _simMaterial.SetFloat(EdgeBounceId, input.Params.EdgeBounce);
+            DynamicWaveParams p = input.Params.Clamped();
+            float effDamping = FluidOpticsAndViscosityMath.ComputeViscousWakeDamping(p.Damping, p.Viscosity);
+            _simMaterial.SetFloat(PropagationId, p.PropagationSpeedSq);
+            _simMaterial.SetFloat(DampingId, effDamping);
+            _simMaterial.SetFloat(EdgeBounceId, p.EdgeBounce);
             _simMaterial.SetFloat(SlopeScaleId, input.SlopeScale);
             _simMaterial.SetInt(WakeCountId, input.WakeCount);
             _simMaterial.SetVectorArray(WakeSegsId, input.Segments);

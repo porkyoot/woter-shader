@@ -49,7 +49,9 @@ namespace Is.Pig.WoterShoder.Editor
         private static bool DrawModeSelector(MaterialEditor editor, Material activeMat)
         {
             WoterReflectionMode current = WoterVrcMirrorConfigurator.GetReflectionMode(activeMat);
-            int nextIndex = EditorGUILayout.Popup("Reflection Pipeline", (int)current, ModeLabels);
+            WoterPropertyTooltips.TryGetExplanation("_ReflectionMode", out string modeTip);
+            GUIContent popupLabel = new GUIContent("Reflection Quality Mode", modeTip);
+            int nextIndex = EditorGUILayout.Popup(popupLabel, (int)current, ModeLabels);
             WoterReflectionMode next = (WoterReflectionMode)Mathf.Clamp(nextIndex, 0, 1);
 
             EditorGUILayout.HelpBox(DescribeActiveMode(next), MessageType.Info);
@@ -100,7 +102,7 @@ namespace Is.Pig.WoterShoder.Editor
             {
                 if (props[i] != null && props[i].name == name)
                 {
-                    editor.ShaderProperty(props[i], props[i].displayName);
+                    editor.ShaderProperty(props[i], WoterPropertyTooltips.GetContent(props[i]));
                     return;
                 }
             }

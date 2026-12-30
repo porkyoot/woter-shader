@@ -26,6 +26,17 @@ namespace Is.Pig.WoterShoder.Editor
             new KeywordToggleSpec(WoterMaterialSyncService.EnableDynamicWavesProp, WoterMaterialSyncService.DynamicWavesKeyword)
         };
 
+        public static readonly string[] SharedTextureProperties =
+        {
+            WoterMaterialSyncService.LutTextureProp,
+            WoterShadowsAccordionSection.BakedShadowMapProp
+        };
+
+        public static readonly string[] SharedVectorProperties =
+        {
+            WoterShadowsAccordionSection.BakedShadowBoundsProp
+        };
+
         public static readonly string[] SharedFloatProperties =
         {
             "_LutMaxSlope",
@@ -35,13 +46,58 @@ namespace Is.Pig.WoterShoder.Editor
             "_WindAngleDeg",
             "_BasinDepth",
             "_WaterIOR",
+            "_Viscosity",
             "_WaveSpeed",
-            "_DynamicWaveStrength"
+            "_DynamicWaveStrength",
+            "_ShadowStrength"
         };
 
         public static bool BothHave(Material a, Material b, string prop)
         {
             return a.HasProperty(prop) && b.HasProperty(prop);
+        }
+
+        public static void CopySharedTexturesAndVectors(Material source, Material target)
+        {
+            for (int i = 0; i < SharedTextureProperties.Length; i++)
+            {
+                string prop = SharedTextureProperties[i];
+                if (BothHave(source, target, prop)) target.SetTexture(prop, source.GetTexture(prop));
+            }
+
+            for (int i = 0; i < SharedVectorProperties.Length; i++)
+            {
+                string prop = SharedVectorProperties[i];
+                if (BothHave(source, target, prop)) target.SetVector(prop, source.GetVector(prop));
+            }
+
+            if (BothHave(source, target, WoterShadowsAccordionSection.ShadowModeProp))
+            {
+                WoterShadowsAccordionSection.SetShadowMode(target, WoterShadowsAccordionSection.GetShadowMode(source));
+            }
+        }
+
+        public static bool AreTexturesVectorsAndShadowsEqual(Material first, Material second)
+        {
+            for (int i = 0; i < SharedTextureProperties.Length; i++)
+            {
+                string p = SharedTextureProperties[i];
+                if (BothHave(first, second, p) && first.GetTexture(p) != second.GetTexture(p)) return false;
+            }
+
+            for (int i = 0; i < SharedVectorProperties.Length; i++)
+            {
+                string p = SharedVectorProperties[i];
+                if (BothHave(first, second, p) && Vector4.Distance(first.GetVector(p), second.GetVector(p)) > 1e-3f) return false;
+            }
+
+            if (BothHave(first, second, WoterShadowsAccordionSection.ShadowModeProp)
+                && WoterShadowsAccordionSection.GetShadowMode(first) != WoterShadowsAccordionSection.GetShadowMode(second))
+            {
+                return false;
+            }
+
+            return true;
         }
 
         public static bool AreKeywordTogglesEqual(Material first, Material second)
@@ -68,6 +124,16 @@ namespace Is.Pig.WoterShoder.Editor
             }
 
             return true;
+        }
+
+        public static void SyncActiveWaveFieldViscosity(Material surface)
+        {
+            WoterDynamicWaveField field = WoterDynamicWaveField.ActiveField;
+            if (field == null || surface == null || !surface.HasProperty("_Viscosity")) return;
+            DynamicWaveParams cfg = field.WaveParams;
+            cfg.Viscosity = surface.GetFloat("_Viscosity");
+            field.WaveParams = cfg;
+            UnityEditor.EditorUtility.SetDirty(field);
         }
     }
 }

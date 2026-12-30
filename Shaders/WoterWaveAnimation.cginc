@@ -2,16 +2,11 @@
 #define WOTER_WAVE_ANIMATION_INCLUDED
 
 #include "WoterDistortionLut.cginc"
+#include "WoterFluidPhysics.cginc"
 
-// =============================================================================
-// WoterShoder Dispersive Multi-Octave Wave & Caustic Animation
-// Animates the baked 512x512 2D-IFFT + 1M-ray Snell Caustic LUT with:
-//   1. [3/2] Pade rational tanh(k*H) finite-depth dispersion (exact tanh(x)~x for small kH, 0 exp)
-//   2. Capillary-gravity phase velocity c_p(k) = sqrt((g/k + (sigma/rho)*k) * tanh(k*H))
-//   3. Vertex-stage UV rotation & pop-free frac(rate * t) axial phase wrapping
-//   4. Fragment-stage small-angle Stokes orbital domain warp (couples harmonics to primary swells)
-//   5. Exact 2x2 orthogonal chain-rule un-rotation of Mikkelsen surface slopes into world XZ
-// =============================================================================
+// WoterShoder Dispersive Multi-Octave Wave & Caustic Animation:
+// Lambert [5/4] Pade tanh(k*H), vertex-stage UV phase wrapping, Stokes orbital warp,
+// Stokes-Lamb viscous short-wave chop damping, and 2x2 orthogonal world-slope un-rotation.
 
 #define WOTER_ANIM_PI 3.14159265359f
 #define WOTER_ANIM_TWO_PI 6.28318530718f
@@ -42,7 +37,6 @@ inline float WoterDispersiveUvRate(float cyclesPerMeter, float depthMeters, floa
     return cPhase * cyclesPerMeter * 0.085f * waveSpeedScale;
 }
 
-// Forward-rotates world XZ into a wave train's propagation frame (+X = wave travel axis).
 inline float2 WoterWorldToWaveFrame(float2 worldXz, float2 dirCosSin)
 {
     return float2(
@@ -50,7 +44,6 @@ inline float2 WoterWorldToWaveFrame(float2 worldXz, float2 dirCosSin)
        -worldXz.x * dirCosSin.y + worldXz.y * dirCosSin.x);
 }
 
-// Chain-rule un-rotation of decoded LUT slope (dh/du, dh/dv) back into world (dh/dx, dh/dz).
 inline half2 WoterWaveSlopeToWorld(half2 lutSlope, half2 dirCosSin)
 {
     return half2(
@@ -66,7 +59,6 @@ inline void ComputeWoterOctaveDirectors(
 {
     if (enableWind <= 0.5h)
     {
-        // Opposing standing-wave pair: isotropic bobbing ripples with zero directional drift.
         d1 = float2(1.0f, 0.0f);
         d2 = float2(-0.8660254f, 0.5f);
         return;
@@ -74,13 +66,10 @@ inline void ComputeWoterOctaveDirectors(
 
     float rad = windAngleDeg * (WOTER_ANIM_PI / 180.0f);
     d1 = float2(cos(rad), sin(rad));
-    // +31 deg spread angle creates realistic intersecting wave pockets without a 3rd octave fetch.
     const float2 kSpread2 = float2(0.8571673f, 0.5150381f);
     d2 = float2(d1.x * kSpread2.x - d1.y * kSpread2.y, d1.x * kSpread2.y + d1.y * kSpread2.x);
 }
 
-// Runs in the VERTEX shader (once per vertex instead of millions of fragments):
-// rotates UVs into each octave's travel frame, advances .x by frac(rate * t), and forwards directors (0 frag trig).
 inline WoterAnimatedUvs ComputeAnimatedSurfaceUvs(
     float2 worldXz,
     float waveTiling,
@@ -119,43 +108,43 @@ inline WoterAnimatedUvs ComputeAnimatedSurfaceUvs(
     return o;
 }
 
-// Runs in the FRAGMENT shader: 2 dispersive + orbital-warped LUT taps with zero fragment sin/cos calls.
 inline void SampleAnimatedSurfaceLut(
     sampler2D lut,
     WoterAnimatedUvs uvs,
     half enableWind,
     half maxSlope,
     half orbitalWarp,
+    half viscosity,
     out half2 outWorldSlope,
     out half outHeight)
 {
     bool hasWind = enableWind > 0.5h;
     half2 d1 = uvs.dir12.xy;
     half2 d2 = uvs.dir12.zw;
+    half chopW = ComputeWoterViscousChopWeight(viscosity);
 
     #if defined(_WOTER_ANIMATION_ON)
         half4 s1 = tex2D(lut, uvs.uv12.xy);
         half2 slope1 = WoterWaveSlopeToWorld(DecodeWoterSlope(s1.rg, maxSlope), d1);
 
-        // Small-angle Stokes orbital advection warps secondary chop across primary swell crests.
-        float2 warp = (float2)(slope1 * (orbitalWarp * (hasWind ? 0.085h : 0.050h)));
-
+        float2 warp = (float2)(slope1 * (orbitalWarp * chopW * (hasWind ? 0.085h : 0.050h)));
         half4 s2 = tex2D(lut, uvs.uv12.zw - warp);
-        half2 slope2 = WoterWaveSlopeToWorld(DecodeWoterSlope(s2.rg, maxSlope), d2);
+        half2 slope2 = WoterWaveSlopeToWorld(DecodeWoterSlope(s2.rg, maxSlope), d2) * chopW;
 
         outWorldSlope = hasWind
             ? (slope1 + slope2 * 0.42h)
             : (slope1 * 0.72h + slope2 * 0.70h);
+        half h2W = saturate(0.32h * chopW);
         outHeight = hasWind
-            ? saturate(s1.b * 0.68h + s2.b * 0.32h)
-            : saturate((s1.b + s2.b) * 0.50h);
+            ? saturate(lerp(s1.b, s2.b, h2W))
+            : saturate(lerp(s1.b, s2.b, saturate(0.50h * chopW)));
     #else
         half4 s1 = tex2D(lut, uvs.uv12.xy);
         half4 s2 = tex2D(lut, uvs.uv12.zw);
-        half2 localSlope = DecodeWoterSlope(s1.rg, maxSlope) + DecodeWoterSlope(s2.rg, maxSlope) * 0.38h;
+        half2 localSlope = DecodeWoterSlope(s1.rg, maxSlope) + DecodeWoterSlope(s2.rg, maxSlope) * (0.38h * chopW);
 
         outWorldSlope = WoterWaveSlopeToWorld(localSlope, d1);
-        outHeight = saturate(s1.b * 0.72h + s2.b * 0.28h);
+        outHeight = saturate(lerp(s1.b, s2.b, saturate(0.28h * chopW)));
     #endif
 }
 
@@ -165,7 +154,7 @@ struct WoterCausticWaveFrame
     float2 phases12; // x = frac(r1 * t), y = frac(r2 * t)
 };
 
-// Runs ONCE per vertex for UnderwaterCausticFloor & WaterPatternProjector (0 fragment trig/sqrt/Pade).
+// Runs ONCE per vertex for UnderwaterCaustics & WallAndCeilingLightProjector (0 fragment trig/sqrt/Pade).
 inline WoterCausticWaveFrame ComputeCausticWaveFrame(
     float waveTiling,
     float scale2,
@@ -193,7 +182,6 @@ inline WoterCausticWaveFrame ComputeCausticWaveFrame(
     return f;
 }
 
-// Fast 3-tap (animated) / 2-tap (static) floor caustic sampler: zero fragment sin/cos/sqrt/Pade.
 inline half3 SampleAnimatedFloorCausticsFast(
     sampler2D lut,
     float2 rayProjXz,
@@ -205,7 +193,8 @@ inline half3 SampleAnimatedFloorCausticsFast(
     half maxSlope,
     half maxCaustic,
     half intensity,
-    half dispersion)
+    half dispersion,
+    half viscosity)
 {
     float2 disp = sunHoriz * (float)dispersion;
     float2 d1 = (float2)frame.dir12.xy;
@@ -214,13 +203,13 @@ inline half3 SampleAnimatedFloorCausticsFast(
     #if defined(_WOTER_ANIMATION_ON)
         bool hasWind = enableWind > 0.5h;
         float scale2 = hasWind ? 1.41f : 1.08f;
+        half chopW = min(ComputeWoterViscousChopWeight(viscosity), 1.15h);
         uv1.x -= frame.phases12.x;
 
         half4 center1 = tex2D(lut, uv1);
         half2 slope1 = DecodeWoterSlope(center1.rg, maxSlope);
-        float2 snellWarp = (float2)(slope1 * 0.055h);
+        float2 snellWarp = (float2)(slope1 * (0.055h * chopW));
 
-        // Single prismatic offset tap reconstructs R/G/B dispersion cleanly at 50% lower texture bandwidth.
         half c1G = DecodeWoterCaustic(center1.a, maxCaustic);
         half c1R = DecodeWoterCaustic(tex2D(lut, uv1 + disp).a, maxCaustic);
         half c1B = max(2.0h * c1G - c1R, 0.0h);
@@ -230,9 +219,10 @@ inline half3 SampleAnimatedFloorCausticsFast(
                    + float2(0.41f, 0.29f) - snellWarp;
         uv2.x -= frame.phases12.y;
         half c2 = DecodeWoterCaustic(tex2D(lut, uv2).a, maxCaustic);
+        half3 twoOctave = 0.48h * (c1 + c2) + 0.34h * (c1 * c2);
 
         half3 blended = abs(waveSpeed) > 1e-4f
-            ? (0.48h * (c1 + c2) + 0.34h * (c1 * c2))
+            ? lerp(c1, twoOctave, saturate(chopW))
             : c1;
     #else
         half c1G = DecodeWoterCaustic(tex2D(lut, uv1).a, maxCaustic);

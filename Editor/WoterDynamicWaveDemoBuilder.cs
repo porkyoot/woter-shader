@@ -28,6 +28,9 @@ namespace Is.Pig.WoterShoder.Editor
             field.WaveParams = DynamicWaveParams.Default;
             fieldGo.AddComponent<WoterAvatarWakeTracker>();
 
+            WoterRealtimeSunShadowMap sunShadow = fieldGo.AddComponent<WoterRealtimeSunShadowMap>();
+            sunShadow.DomainHalfExtent = 16.0f;
+
             Material buoyMat = WoterProjectorPrefabBuilder.GetOrCreateShowcaseMaterial(
                 WoterDemoScenePopulator.ShowcaseMatFolder,
                 "WoterWakeBuoyOrange.mat",

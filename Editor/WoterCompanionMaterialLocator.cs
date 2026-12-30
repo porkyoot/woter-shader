@@ -6,14 +6,14 @@ using UnityEngine;
 namespace Is.Pig.WoterShoder.Editor
 {
     /// <summary>
-    /// Persists and resolves companion Surface Water (DirectionalTint), Underwater Caustic
-    /// (UnderwaterCausticFloor), and Wall/Ceiling Pattern Projector (WaterPatternProjector) Material links.
+    /// Persists and resolves companion Water Surface (WaterSurface), Underwater Caustics
+    /// (UnderwaterCaustics), and Wall/Ceiling Light Projector (WallAndCeilingLightProjector) Material links.
     /// </summary>
     public static class WoterCompanionMaterialLocator
     {
-        public const string SurfaceShaderName = "Etoile/WoterShoder/DirectionalTint";
-        public const string CausticFloorShaderName = "Etoile/WoterShoder/UnderwaterCausticFloor";
-        public const string ProjectorShaderName = "Etoile/WoterShoder/WaterPatternProjector";
+        public const string SurfaceShaderName = "Etoile/WoterShoder/WaterSurface";
+        public const string CausticFloorShaderName = "Etoile/WoterShoder/UnderwaterCaustics";
+        public const string ProjectorShaderName = "Etoile/WoterShoder/WallAndCeilingLightProjector";
         public const string GuidLowProp = "_CompanionGuidA";
         public const string GuidHighProp = "_CompanionGuidB";
 

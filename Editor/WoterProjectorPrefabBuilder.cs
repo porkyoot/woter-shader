@@ -35,7 +35,7 @@ namespace Is.Pig.WoterShoder.Editor
             Shader shader = Shader.Find(WoterCompanionMaterialLocator.ProjectorShaderName);
             if (shader == null)
             {
-                throw new InvalidOperationException("Shader 'Etoile/WoterShoder/WaterPatternProjector' not found.");
+                throw new InvalidOperationException("Shader '" + WoterCompanionMaterialLocator.ProjectorShaderName + "' not found.");
             }
 
             Material mat = AssetDatabase.LoadAssetAtPath<Material>(matAssetPath);
@@ -79,6 +79,8 @@ namespace Is.Pig.WoterShoder.Editor
             mat.SetFloat("_LutMaxCaustic", cfg.MaxCausticIrradiance);
             mat.SetFloat("_WaveTiling", 0.24f);
             mat.SetFloat("_RippleStrength", 1.00f);
+            mat.SetFloat("_WaterIOR", FluidOpticsAndViscosityMath.DefaultWaterIor);
+            mat.SetFloat("_Viscosity", FluidOpticsAndViscosityMath.DefaultWaterViscosity);
             mat.SetFloat("_BasinDepth", 2.25f);
             mat.SetFloat("_EnableWind", 1.0f);
             mat.SetFloat("_WindAngleDeg", 28.0f);
@@ -90,6 +92,7 @@ namespace Is.Pig.WoterShoder.Editor
             WoterMaterialSyncService.SetKeywordToggleEnabled(
                 mat, WoterMaterialSyncService.EnableDynamicWavesProp, WoterMaterialSyncService.DynamicWavesKeyword, true);
             SetProjectorMode(mat, WoterProjectorMode.DepthVolume);
+            WoterShadowsAccordionSection.SetShadowMode(mat, WoterShadowMode.Realtime);
             mat.enableInstancing = true;
         }
 

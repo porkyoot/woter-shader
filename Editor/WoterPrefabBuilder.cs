@@ -32,6 +32,10 @@ namespace Is.Pig.WoterShoder.Editor
             WoterMaterialSyncService.SetSyncLocked(mat, true);
             WoterMaterialSyncService.SyncSharedSettings(mat, floorMat);
             WoterProjectorPrefabBuilder.BuildDefaultProjectorPackageAssets(pkgRoot, lut, mat);
+            if (WoterEnvironmentColorBaker.IsAutoBakeEnabled(mat))
+            {
+                WoterEnvironmentColorBaker.BakeFromActiveScene(mat, recordUndo: false);
+            }
             GameObject prefab = CreateOrUpdatePlanePrefab(pkgRoot + "/Prefabs/" + PrefabFileName, mat);
             AssetDatabase.SaveAssets();
             Debug.Log($"[WoterShoder] Built water materials and plane prefab under {pkgRoot}");
@@ -40,7 +44,7 @@ namespace Is.Pig.WoterShoder.Editor
 
         public static string ResolvePackageAssetRoot()
         {
-            Shader shader = Shader.Find("Etoile/WoterShoder/DirectionalTint");
+            Shader shader = Shader.Find(WoterCompanionMaterialLocator.SurfaceShaderName);
             string shaderPath = shader != null ? AssetDatabase.GetAssetPath(shader) : string.Empty;
             if (!string.IsNullOrEmpty(shaderPath))
             {
@@ -54,10 +58,10 @@ namespace Is.Pig.WoterShoder.Editor
         public static Material CreateOrUpdateWaterMaterial(string matAssetPath, Texture2D lut)
         {
             EnsureParentFolderExists(matAssetPath);
-            Shader shader = Shader.Find("Etoile/WoterShoder/DirectionalTint");
+            Shader shader = Shader.Find(WoterCompanionMaterialLocator.SurfaceShaderName);
             if (shader == null)
             {
-                throw new InvalidOperationException("Shader 'Etoile/WoterShoder/DirectionalTint' not found.");
+                throw new InvalidOperationException("Shader '" + WoterCompanionMaterialLocator.SurfaceShaderName + "' not found.");
             }
 
             Material mat = AssetDatabase.LoadAssetAtPath<Material>(matAssetPath);
@@ -80,10 +84,10 @@ namespace Is.Pig.WoterShoder.Editor
         public static Material CreateOrUpdateCausticFloorMaterial(string matAssetPath, Texture2D lut)
         {
             EnsureParentFolderExists(matAssetPath);
-            Shader shader = Shader.Find("Etoile/WoterShoder/UnderwaterCausticFloor");
+            Shader shader = Shader.Find(WoterCompanionMaterialLocator.CausticFloorShaderName);
             if (shader == null)
             {
-                throw new InvalidOperationException("Shader 'Etoile/WoterShoder/UnderwaterCausticFloor' not found.");
+                throw new InvalidOperationException("Shader '" + WoterCompanionMaterialLocator.CausticFloorShaderName + "' not found.");
             }
 
             Material mat = AssetDatabase.LoadAssetAtPath<Material>(matAssetPath);
@@ -103,7 +107,8 @@ namespace Is.Pig.WoterShoder.Editor
             mat.SetFloat("_LutMaxCaustic", cfg.MaxCausticIrradiance);
             mat.SetFloat("_WaveTiling", 0.24f);
             mat.SetFloat("_RippleStrength", 1.00f);
-            mat.SetFloat("_WaterIOR", cfg.WaterIor);
+            mat.SetFloat("_WaterIOR", FluidOpticsAndViscosityMath.DefaultWaterIor);
+            mat.SetFloat("_Viscosity", FluidOpticsAndViscosityMath.DefaultWaterViscosity);
             mat.SetFloat("_WaveSpeed", 1.00f);
             mat.SetFloat("_BasinDepth", 2.25f);
             mat.SetFloat("_EnableWind", 1.0f);
@@ -116,6 +121,7 @@ namespace Is.Pig.WoterShoder.Editor
             WoterMaterialSyncService.SetAnimationEnabled(mat, true);
             WoterMaterialSyncService.SetKeywordToggleEnabled(
                 mat, WoterMaterialSyncService.EnableDynamicWavesProp, WoterMaterialSyncService.DynamicWavesKeyword, true);
+            WoterShadowsAccordionSection.SetShadowMode(mat, WoterShadowMode.Realtime);
             mat.enableInstancing = true;
             EditorUtility.SetDirty(mat);
             return mat;
@@ -170,7 +176,9 @@ namespace Is.Pig.WoterShoder.Editor
             mat.SetFloat("_EnableWind", 1.0f);
             mat.SetFloat("_WindAngleDeg", 28.0f);
             mat.SetFloat("_OrbitalWarp", 1.00f);
-            mat.SetFloat("_WaterIOR", cfg.WaterIor);
+            mat.SetFloat(WoterEnvironmentColorBaker.AutoEnvColorsProp, 1.0f);
+            mat.SetFloat("_WaterIOR", FluidOpticsAndViscosityMath.DefaultWaterIor);
+            mat.SetFloat("_Viscosity", FluidOpticsAndViscosityMath.DefaultWaterViscosity);
             mat.SetFloat("_OpticalDepth", 0.20f);
             mat.SetColor("_DownColor", new Color(0.03f, 0.30f, 0.40f, 0.20f));
             mat.SetColor("_OutColor", new Color(0.07f, 0.32f, 0.56f, 0.90f));
@@ -188,6 +196,7 @@ namespace Is.Pig.WoterShoder.Editor
             WoterMaterialSyncService.SetKeywordToggleEnabled(
                 mat, WoterMaterialSyncService.EnableDynamicWavesProp, WoterMaterialSyncService.DynamicWavesKeyword, true);
             WoterVrcMirrorConfigurator.SetReflectionMode(mat, WoterReflectionMode.Probes);
+            WoterShadowsAccordionSection.SetShadowMode(mat, WoterShadowMode.Realtime);
             mat.enableInstancing = true;
         }
 

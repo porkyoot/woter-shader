@@ -6,7 +6,8 @@ using UnityEngine;
 namespace Is.Pig.WoterShoder.Editor
 {
     /// <summary>
-    /// Renders accessible, persistent accordion foldout cards for WoterShoder Material Inspectors.
+    /// Renders accessible, persistent accordion foldout cards with plain-English hover toasts
+    /// for all WoterShoder Material Inspectors.
     /// </summary>
     public static class WoterAccordionDrawer
     {
@@ -31,7 +32,8 @@ namespace Is.Pig.WoterShoder.Editor
 
         public static void DrawCard(string stateKey, string title, bool defaultExpanded, Action drawBody)
         {
-            if (DrawFoldoutHeader(stateKey, title, defaultExpanded, null) && drawBody != null)
+            GUIContent header = WoterPropertyTooltips.GetSectionContent(stateKey, title);
+            if (DrawFoldoutHeader(stateKey, header, defaultExpanded, null) && drawBody != null)
             {
                 using (new EditorGUILayout.VerticalScope(_bodyBoxStyle)) drawBody();
             }
@@ -40,7 +42,8 @@ namespace Is.Pig.WoterShoder.Editor
         public static bool DrawToggleCard(string stateKey, string title, bool isEnabled, Action drawBody)
         {
             bool nextEnabled = isEnabled;
-            bool expanded = DrawFoldoutHeader(stateKey, title, true, () =>
+            GUIContent header = WoterPropertyTooltips.GetSectionContent(stateKey, title);
+            bool expanded = DrawFoldoutHeader(stateKey, header, true, () =>
             {
                 nextEnabled = EditorGUILayout.Toggle(GUIContent.none, isEnabled, GUILayout.Width(18.0f));
             });
@@ -53,9 +56,23 @@ namespace Is.Pig.WoterShoder.Editor
             return nextEnabled;
         }
 
-        private static bool DrawFoldoutHeader(string stateKey, string title, bool defaultOpen, Action drawPrefix)
+        private static bool DrawFoldoutHeader(string stateKey, GUIContent title, bool defaultOpen, Action drawPrefix)
         {
-            EnsureStyles();
+            if (_headerBoxStyle == null)
+            {
+                _headerBoxStyle = new GUIStyle(EditorStyles.helpBox)
+                {
+                    padding = new RectOffset(8, 8, 5, 5),
+                    margin = new RectOffset(2, 2, 2, 0)
+                };
+                _bodyBoxStyle = new GUIStyle(EditorStyles.helpBox)
+                {
+                    padding = new RectOffset(12, 8, 6, 8),
+                    margin = new RectOffset(2, 2, 0, 4)
+                };
+                _foldoutTitleStyle = new GUIStyle(EditorStyles.foldout) { fontStyle = FontStyle.Bold };
+            }
+
             bool expanded = GetExpanded(stateKey, defaultOpen);
             EditorGUILayout.Space(3.0f);
             using (new EditorGUILayout.HorizontalScope(_headerBoxStyle))
@@ -123,14 +140,10 @@ namespace Is.Pig.WoterShoder.Editor
             for (int p = 0; p < spec.PropertyNames.Count; p++)
             {
                 string targetName = spec.PropertyNames[p];
-                for (int i = 0; i < props.Length; i++)
-                {
-                    if (props[i] != null && props[i].name == targetName)
-                    {
-                        editor.ShaderProperty(props[i], props[i].displayName);
-                        break;
-                    }
-                }
+                MaterialProperty found = MaterialEditor.GetMaterialProperty(editor.targets, targetName);
+                if (found == null || found.name != targetName) continue;
+                editor.ShaderProperty(found, WoterPropertyTooltips.GetContent(found));
+                DrawAutoEnvRebakeButton(editor.target as Material, targetName);
             }
 
             if (!spec.IncludePipelineControls) return;
@@ -139,23 +152,16 @@ namespace Is.Pig.WoterShoder.Editor
             editor.RenderQueueField();
         }
 
-        private static void EnsureStyles()
+        private static void DrawAutoEnvRebakeButton(Material activeMat, string propName)
         {
-            if (_headerBoxStyle != null) return;
-            _headerBoxStyle = new GUIStyle(EditorStyles.helpBox)
+            if (activeMat == null || propName != WoterEnvironmentColorBaker.AutoEnvColorsProp) return;
+            GUIContent btn = new GUIContent(
+                "Re-Bake Colors from Scene Environment Now",
+                "Samples Skybox, Reflection Probes, Ambient Lighting, and Sun to update water and companion colors.");
+            if (GUILayout.Button(btn))
             {
-                padding = new RectOffset(8, 8, 5, 5),
-                margin = new RectOffset(2, 2, 2, 0)
-            };
-            _bodyBoxStyle = new GUIStyle(EditorStyles.helpBox)
-            {
-                padding = new RectOffset(12, 8, 6, 8),
-                margin = new RectOffset(2, 2, 0, 4)
-            };
-            _foldoutTitleStyle = new GUIStyle(EditorStyles.foldout)
-            {
-                fontStyle = FontStyle.Bold
-            };
+                WoterEnvironmentColorBaker.BakeFromActiveScene(activeMat, recordUndo: true);
+            }
         }
     }
 }

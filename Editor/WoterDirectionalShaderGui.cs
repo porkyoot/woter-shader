@@ -5,16 +5,18 @@ using UnityEngine;
 namespace Is.Pig.WoterShoder.Editor
 {
     /// <summary>
-    /// Single-responsibility Material Inspector for Etoile/WoterShoder/DirectionalTint,
-    /// organizing surface optics, LUT, wind, optional wave animation, reflections, and underwater sync into accordions.
+    /// Single-responsibility Material Inspector for Etoile/WoterShoder/WaterSurface,
+    /// organizing friendly non-physicist water controls, hover toasts, auto-baked environment colors,
+    /// liquid refraction & viscosity, reflections, shadows, and companion sync into accordions.
     /// </summary>
     public sealed class WoterDirectionalShaderGui : ShaderGUI
     {
-        private static readonly WoterFeatureSectionSpec[] NonReflectionSections =
+        private static readonly WoterFeatureSectionSpec[] CoreSections =
         {
             WoterFeatureSectionSpec.Standard(
                 "tinting_volume",
-                "Directional Tinting & Volume",
+                "Water Colors & Clarity",
+                "_AutoEnvironmentColors",
                 "_DownColor",
                 "_OutColor",
                 "_OpticalDepth",
@@ -22,7 +24,7 @@ namespace Is.Pig.WoterShoder.Editor
                 "_CrestScatterStrength"),
             WoterFeatureSectionSpec.Standard(
                 "lut_basin",
-                "Distortion LUT & Basin Depth",
+                "Wave Pattern & Pool Depth",
                 "_DistortionLUT",
                 "_WaveTiling",
                 "_LutMaxSlope",
@@ -30,29 +32,30 @@ namespace Is.Pig.WoterShoder.Editor
                 "_BasinDepth"),
             WoterFeatureSectionSpec.OptionalToggle(
                 "directional_wind",
-                "Directional Wind (Optional)",
+                "Wind Direction (Optional)",
                 "_EnableWind",
                 "_WindAngleDeg"),
             WoterFeatureSectionSpec.OptionalToggle(
                 "wave_animation",
-                "Wave Animation (Optional)",
+                "Wave Motion (Optional)",
                 "_EnableAnimation",
                 "_WaveSpeed",
                 "_OrbitalWarp"),
             WoterFeatureSectionSpec.OptionalToggle(
                 "dynamic_waves",
-                "Dynamic Waves & Wakes (Optional)",
+                "Interactive Ripples & Wakes (Optional)",
                 "_EnableDynamicWaves",
                 "_DynamicWaveStrength",
                 "_DynamicVertexHeight"),
             WoterFeatureSectionSpec.Standard(
                 "dielectric_optics",
-                "Dielectric Fresnel & Solar Glint",
+                "Liquid Physics & Sun Sparkles",
                 "_WaterIOR",
+                "_Viscosity",
                 "_SunGlintIntensity",
                 "_SunRoughness"),
             WoterFeatureSectionSpec.Pipeline(
-                "Rendering Pipeline & Instancing",
+                "Advanced Rendering & Blending",
                 "_Cull",
                 "_SrcBlend",
                 "_DstBlend")
@@ -70,11 +73,21 @@ namespace Is.Pig.WoterShoder.Editor
                 "_ZenithSkyColor",
                 "_MinAmbientFloor");
 
+        private static readonly WoterFeatureSectionSpec ShadowSectionSpec =
+            WoterFeatureSectionSpec.Standard(
+                "shadows_baked",
+                "Shadows & Baked Lighting",
+                "_ShadowMode",
+                "_ShadowStrength",
+                "_ShadowSpecSuppression",
+                "_BakedShadowMap");
+
         public static IReadOnlyList<WoterFeatureSectionSpec> GetFeatureSections()
         {
-            List<WoterFeatureSectionSpec> all = new List<WoterFeatureSectionSpec>(NonReflectionSections.Length + 1);
-            all.AddRange(NonReflectionSections);
+            List<WoterFeatureSectionSpec> all = new List<WoterFeatureSectionSpec>(CoreSections.Length + 2);
+            all.AddRange(CoreSections);
             all.Insert(3, ReflectionSectionSpec);
+            all.Insert(4, ShadowSectionSpec);
             return all;
         }
 
@@ -83,15 +96,24 @@ namespace Is.Pig.WoterShoder.Editor
             Material activeMat = materialEditor.target as Material;
             materialEditor.SetDefaultGUIWidths();
 
+            bool autoBefore = WoterEnvironmentColorBaker.IsAutoBakeEnabled(activeMat);
+            WoterEnvironmentColorBaker.AutoRefreshIfEnvironmentChanged(activeMat);
+
             WoterSyncAccordionSection.DrawSyncCard("Surface", activeMat);
             bool reflChanged = WoterReflectionsAccordionSection.Draw(materialEditor, properties, "Surface");
+            bool shadChanged = WoterShadowsAccordionSection.Draw(materialEditor, properties, "Surface");
             bool featChanged = WoterAccordionDrawer.DrawFeatureSections(
-                materialEditor, properties, "Surface", NonReflectionSections);
+                materialEditor, properties, "Surface", CoreSections);
 
-            if ((reflChanged || featChanged) && activeMat != null)
+            if (activeMat == null || (!reflChanged && !shadChanged && !featChanged)) return;
+
+            bool autoAfter = WoterEnvironmentColorBaker.IsAutoBakeEnabled(activeMat);
+            if (!autoBefore && autoAfter)
             {
-                WoterMaterialSyncService.PropagateIfLocked(activeMat);
+                WoterEnvironmentColorBaker.BakeFromActiveScene(activeMat, recordUndo: true);
             }
+
+            WoterMaterialSyncService.PropagateIfLocked(activeMat);
         }
     }
 }

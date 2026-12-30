@@ -80,8 +80,8 @@ namespace Is.Pig.WoterShoder.Editor
         {
             if (lutTexture == null) throw new ArgumentNullException(nameof(lutTexture));
 
-            Shader waterShader = RequireShader("Etoile/WoterShoder/DirectionalTint");
-            Shader floorShader = RequireShader("Etoile/WoterShoder/UnderwaterCausticFloor");
+            Shader waterShader = RequireShader(WoterCompanionMaterialLocator.SurfaceShaderName);
+            Shader floorShader = RequireShader(WoterCompanionMaterialLocator.CausticFloorShaderName);
             Shader skyShader = RequireShader("Skybox/Procedural");
 
             Material skyMat = CreateProceduralSky(skyShader);

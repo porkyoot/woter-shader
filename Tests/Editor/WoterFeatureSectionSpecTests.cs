@@ -9,7 +9,7 @@ namespace Is.Pig.WoterShoder.Tests.Editor
         [Test]
         public void DynamicWavesToggleSpec_ReadsAndWritesKeywordAndFloatProperty()
         {
-            Shader shader = Shader.Find("Etoile/WoterShoder/DirectionalTint");
+            Shader shader = Shader.Find(WoterCompanionMaterialLocator.SurfaceShaderName);
             Assert.IsNotNull(shader);
             Material mat = new Material(shader);
             try

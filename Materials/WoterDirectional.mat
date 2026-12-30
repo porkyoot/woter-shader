@@ -13,9 +13,11 @@ Material:
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords:
   - _REFLECTIONMODE_PROBES
+  - _SHADOWMODE_REALTIME
   - _WOTER_ANIMATION_ON
   - _WOTER_DYNAMIC_DISPLACEMENT_ON
   m_InvalidKeywords:
+  - _AUTOENVIRONMENTCOLORS_ON
   - _ENABLEBOXPROJECTION_ON
   - _ENABLEWIND_ON
   m_LightmapFlags: 4
@@ -28,6 +30,10 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _BakedShadowMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _DistortionLUT:
         m_Texture: {fileID: 2800000, guid: c518d3c78be13caeaaad0ba90be8b2ac, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -47,6 +53,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _AnimTimeOffset: 0
+    - _AutoEnvironmentColors: 1
     - _BasinDepth: 2.25
     - _CrestScatterStrength: 0.26
     - _Cull: 0
@@ -65,20 +72,25 @@ Material:
     - _ReflectionIntensity: 1
     - _ReflectionMode: 0
     - _RippleStrength: 1
+    - _ShadowMode: 1
+    - _ShadowSpecSuppression: 0.62
+    - _ShadowStrength: 0.92
     - _SrcBlend: 5
     - _SunGlintIntensity: 0.65
     - _SunRoughness: 0.075
     - _SyncWithCompanion: 1
+    - _Viscosity: 1
     - _WaterIOR: 1.3333
     - _WaveSpeed: 1
     - _WaveTiling: 0.24
     - _WindAngleDeg: 28
     m_Colors:
+    - _BakedShadowBounds: {r: 0, g: 0, b: 0, a: 0}
     - _CompanionGuidA: {r: 4709, g: 45470, b: 23903, a: 30012}
     - _CompanionGuidB: {r: 18762, g: 50903, b: 5984, a: 64988}
-    - _CrestScatterColor: {r: 0.1, g: 0.52, b: 0.62, a: 1}
-    - _DownColor: {r: 0.03, g: 0.3, b: 0.4, a: 0.2}
-    - _HorizonSkyColor: {r: 0.48, g: 0.72, b: 0.93, a: 1}
-    - _OutColor: {r: 0.07, g: 0.32, b: 0.56, a: 0.9}
-    - _ZenithSkyColor: {r: 0.18, g: 0.42, b: 0.74, a: 1}
+    - _CrestScatterColor: {r: 0.10120135, g: 0.5182211, b: 0.5734697, a: 1}
+    - _DownColor: {r: 0.037437852, g: 0.27750227, b: 0.38281333, a: 0.2}
+    - _HorizonSkyColor: {r: 0.6236518, g: 0.70098066, b: 0.78743875, a: 1}
+    - _OutColor: {r: 0.07146463, g: 0.27454078, b: 0.48385957, a: 0.9}
+    - _ZenithSkyColor: {r: 0.3315563, g: 0.4188112, b: 0.5615806, a: 1}
   m_BuildTextureStacks: []

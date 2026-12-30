@@ -12,6 +12,7 @@ namespace Is.Pig.WoterShoder
     {
         [Range(0.05f, 0.42f)] public float PropagationSpeedSq;
         [Range(0.90f, 0.996f)] public float Damping;
+        [Range(0.20f, 5.00f)] public float Viscosity;
         [Range(0.0f, 1.0f)] public float EdgeBounce;
         [Range(0.25f, 4.0f)] public float CausticFocusScale;
         [Range(1.0f, 15.0f)] public float AutoSleepSeconds;
@@ -21,6 +22,7 @@ namespace Is.Pig.WoterShoder
         {
             PropagationSpeedSq = 0.28f,
             Damping = 0.990f,
+            Viscosity = FluidOpticsAndViscosityMath.DefaultWaterViscosity,
             EdgeBounce = 1.0f,
             CausticFocusScale = 2.00f,
             AutoSleepSeconds = 7.0f,
@@ -30,10 +32,14 @@ namespace Is.Pig.WoterShoder
         public DynamicWaveParams Clamped()
         {
             float sleep = Mathf.Max(0.5f, AutoSleepSeconds);
+            float visc = Viscosity <= 0.001f
+                ? FluidOpticsAndViscosityMath.DefaultWaterViscosity
+                : Mathf.Clamp(Viscosity, 0.20f, 5.00f);
             return new DynamicWaveParams
             {
                 PropagationSpeedSq = Mathf.Clamp(PropagationSpeedSq, 0.01f, 0.42f),
                 Damping = Mathf.Clamp(Damping, 0.85f, 0.997f),
+                Viscosity = visc,
                 EdgeBounce = Mathf.Clamp01(EdgeBounce),
                 CausticFocusScale = Mathf.Clamp(CausticFocusScale, 0.1f, 6.0f),
                 AutoSleepSeconds = sleep,

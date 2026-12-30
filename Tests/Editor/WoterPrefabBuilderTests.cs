@@ -29,7 +29,7 @@ namespace Is.Pig.WoterShoder.Tests.Editor
 
             Material mat = mr.sharedMaterial;
             Assert.IsNotNull(mat);
-            Assert.AreEqual("Etoile/WoterShoder/DirectionalTint", mat.shader.name);
+            Assert.AreEqual(WoterCompanionMaterialLocator.SurfaceShaderName, mat.shader.name);
             Assert.IsTrue(mat.enableInstancing);
             Assert.IsNotNull(mat.GetTexture("_DistortionLUT"));
 

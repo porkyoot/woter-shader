@@ -12,6 +12,7 @@ Material:
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords:
+  - _SHADOWMODE_REALTIME
   - _WOTER_ANIMATION_ON
   - _WOTER_DYNAMIC_DISPLACEMENT_ON
   m_InvalidKeywords:
@@ -26,6 +27,10 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _BakedShadowMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _DistortionLUT:
         m_Texture: {fileID: 2800000, guid: c518d3c78be13caeaaad0ba90be8b2ac, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -44,17 +49,21 @@ Material:
     - _LutMaxCaustic: 4
     - _LutMaxSlope: 0.45
     - _RippleStrength: 1
+    - _ShadowMode: 1
+    - _ShadowStrength: 0.92
     - _SyncWithCompanion: 1
+    - _Viscosity: 1
     - _WaterIOR: 1.3333
     - _WaterSurfaceY: -0.15
     - _WaveSpeed: 1
     - _WaveTiling: 0.24
     - _WindAngleDeg: 28
     m_Colors:
-    - _AbsorptionTint: {r: 0.23999995, g: 0.65999997, b: 0.78, a: 1}
+    - _AbsorptionTint: {r: 0.24094264, g: 0.6543788, b: 0.81665266, a: 1}
     - _AltColor: {r: 0.43999997, g: 0.53999996, b: 0.62, a: 1}
+    - _BakedShadowBounds: {r: 0, g: 0, b: 0, a: 0}
     - _BaseColor: {r: 0.64, g: 0.73, b: 0.78999996, a: 1}
     - _CompanionGuidA: {r: 29998, g: 12307, b: 9258, a: 45452}
     - _CompanionGuidB: {r: 27518, g: 1773, b: 2481, a: 27954}
-    - _DeepFogColor: {r: 0.04, g: 0.23999995, b: 0.37999994, a: 1}
+    - _DeepFogColor: {r: 0.034397397, g: 0.19652668, b: 0.3326688, a: 1}
   m_BuildTextureStacks: []

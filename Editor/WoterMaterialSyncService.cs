@@ -71,10 +71,7 @@ namespace Is.Pig.WoterShoder.Editor
             if (source == null || target == null || source == target) return;
             Undo.RecordObject(target, "Sync Woter Shared LUT and Wind Settings");
 
-            if (WoterMaterialSyncRules.BothHave(source, target, LutTextureProp))
-            {
-                target.SetTexture(LutTextureProp, source.GetTexture(LutTextureProp));
-            }
+            WoterMaterialSyncRules.CopySharedTexturesAndVectors(source, target);
 
             string[] floats = WoterMaterialSyncRules.SharedFloatProperties;
             for (int i = 0; i < floats.Length; i++)
@@ -100,13 +97,8 @@ namespace Is.Pig.WoterShoder.Editor
         public static bool AreSharedSettingsSynced(Material first, Material second)
         {
             if (first == null || second == null) return false;
-            if (WoterMaterialSyncRules.BothHave(first, second, LutTextureProp)
-                && first.GetTexture(LutTextureProp) != second.GetTexture(LutTextureProp))
-            {
-                return false;
-            }
-
-            return WoterMaterialSyncRules.AreKeywordTogglesEqual(first, second)
+            return WoterMaterialSyncRules.AreTexturesVectorsAndShadowsEqual(first, second)
+                && WoterMaterialSyncRules.AreKeywordTogglesEqual(first, second)
                 && WoterMaterialSyncRules.AreSharedFloatsEqual(first, second);
         }
 
@@ -116,12 +108,14 @@ namespace Is.Pig.WoterShoder.Editor
 
             if (WoterCompanionMaterialLocator.IsSurfaceWaterMaterial(editedMaterial))
             {
+                WoterMaterialSyncRules.SyncActiveWaveFieldViscosity(editedMaterial);
                 return SyncAllLockedDependents(editedMaterial, null);
             }
 
             Material surface = WoterCompanionMaterialLocator.ResolveCompanion(editedMaterial);
             if (surface == null || surface == editedMaterial) return false;
             SyncSharedSettings(editedMaterial, surface);
+            WoterMaterialSyncRules.SyncActiveWaveFieldViscosity(surface);
             if (IsSyncLocked(surface)) SyncAllLockedDependents(surface, editedMaterial);
             return true;
         }
