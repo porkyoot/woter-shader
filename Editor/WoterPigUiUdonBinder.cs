@@ -31,18 +31,7 @@ namespace Is.Pig.WoterShoder.Editor
         {
             Type t = Type.GetType(fullTypeName);
             if (t == null || target == null) return null;
-
-            Type udonUtil = Type.GetType(UdonSharpEditorUtilTypeName);
-            if (udonUtil != null)
-            {
-                MethodInfo addGeneric = udonUtil.GetMethod("AddComponent", new[] { typeof(GameObject) });
-                if (addGeneric != null && addGeneric.IsGenericMethodDefinition)
-                {
-                    return addGeneric.MakeGenericMethod(t).Invoke(null, new object[] { target }) as Component;
-                }
-            }
-
-            return target.AddComponent(t);
+            return WoterUdonProgramAssetUtility.AddValidUdonSharpComponent(target, t);
         }
 
         public static UnityEngine.Object ResolveBackingUdon(Component udonSharpBehaviour)
@@ -179,6 +168,7 @@ namespace Is.Pig.WoterShoder.Editor
             if (fineUdon == null) return;
             if (projectorObj != null) SetObjectArray(fineUdon, "projectorObjects", new UnityEngine.Object[] { projectorObj });
             if (fieldTf != null) SetObjectArray(fineUdon, "dynamicWaveObjects", new UnityEngine.Object[] { fieldTf.gameObject });
+            WoterUdonProgramAssetUtility.SyncProxyToBackingUdon(fineUdon);
         }
     }
 }

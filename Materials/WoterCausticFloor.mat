@@ -59,11 +59,11 @@ Material:
     - _WaveTiling: 0.24
     - _WindAngleDeg: 28
     m_Colors:
-    - _AbsorptionTint: {r: 0.20687549, g: 0.57266074, b: 0.756746, a: 1}
+    - _AbsorptionTint: {r: 0.24094264, g: 0.6543788, b: 0.81665266, a: 1}
     - _AltColor: {r: 0.43999997, g: 0.53999996, b: 0.62, a: 1}
     - _BakedShadowBounds: {r: 0, g: 0, b: 0, a: 0}
     - _BaseColor: {r: 0.64, g: 0.73, b: 0.78999996, a: 1}
     - _CompanionGuidA: {r: 29998, g: 12307, b: 9258, a: 45452}
     - _CompanionGuidB: {r: 27518, g: 1773, b: 2481, a: 27954}
-    - _DeepFogColor: {r: 0.02808881, g: 0.16559638, b: 0.30463365, a: 1}
+    - _DeepFogColor: {r: 0.034397397, g: 0.19652668, b: 0.3326688, a: 1}
   m_BuildTextureStacks: []

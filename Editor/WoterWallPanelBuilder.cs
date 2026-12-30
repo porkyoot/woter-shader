@@ -140,6 +140,9 @@ namespace Is.Pig.WoterShoder.Editor
             WoterPigUiUdonBinder.SetField(fineUdon, "uguiViscositySlider", c.ViscositySlider);
 
             WireUguiEventsToUdon(qualityUdon, fineUdon, c);
+            WoterUdonProgramAssetUtility.SyncProxyToBackingUdon(qualityUdon);
+            WoterUdonProgramAssetUtility.SyncProxyToBackingUdon(fineUdon);
+            UnityEngine.Object.DestroyImmediate(fallback);
         }
 
         private static void WireUguiEventsToUdon(Component qualityUdon, Component fineUdon, WoterWallPanelControls c)
