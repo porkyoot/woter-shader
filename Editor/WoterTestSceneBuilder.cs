@@ -16,6 +16,7 @@ namespace Is.Pig.WoterShoder.Editor
         public Material FloorMaterial { get; }
         public Light SunLight { get; }
         private readonly List<UnityEngine.Object> _ownedAssets = new List<UnityEngine.Object>();
+        private readonly List<Light> _temporarilyMutedLights = new List<Light>();
         private readonly Material _previousSkybox;
 
         public WoterTestSceneRig(
@@ -31,6 +32,15 @@ namespace Is.Pig.WoterShoder.Editor
             SunLight = root.GetComponentInChildren<Light>();
             _previousSkybox = RenderSettings.skybox;
             RenderSettings.skybox = skybox;
+
+            foreach (Light sceneLight in UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
+            {
+                if (sceneLight != null && sceneLight.enabled && !sceneLight.transform.IsChildOf(root.transform))
+                {
+                    sceneLight.enabled = false;
+                    _temporarilyMutedLights.Add(sceneLight);
+                }
+            }
         }
 
         public void TrackAsset(UnityEngine.Object asset)
@@ -41,6 +51,12 @@ namespace Is.Pig.WoterShoder.Editor
         public void Dispose()
         {
             RenderSettings.skybox = _previousSkybox;
+            foreach (Light muted in _temporarilyMutedLights)
+            {
+                if (muted != null) muted.enabled = true;
+            }
+
+            _temporarilyMutedLights.Clear();
             if (Root != null) UnityEngine.Object.DestroyImmediate(Root);
             foreach (UnityEngine.Object obj in _ownedAssets)
             {

@@ -123,9 +123,9 @@ namespace Is.Pig.WoterShoder.Editor
                 MeshRenderer renderer = tempPlane.GetComponent<MeshRenderer>();
                 renderer.sharedMaterial = waterMaterial;
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
-                renderer.receiveShadows = false;
-                renderer.lightProbeUsage = LightProbeUsage.Off;
-                renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                renderer.receiveShadows = true;
+                renderer.lightProbeUsage = LightProbeUsage.BlendProbes;
+                renderer.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
 
                 GameObject saved = PrefabUtility.SaveAsPrefabAsset(tempPlane, prefabAssetPath, out bool success);
                 if (!success || saved == null)
