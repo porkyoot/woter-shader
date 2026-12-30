@@ -1,0 +1,61 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: WoterPatternProjector
+  m_Shader: {fileID: 4800000, guid: 91a4f7c201014b5e8a11c0dec0de0010, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _PROJECTORMODE_DEPTHVOLUME
+  - _WOTER_ANIMATION_ON
+  m_InvalidKeywords:
+  - _ENABLEWIND_ON
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _DistortionLUT:
+        m_Texture: {fileID: 2800000, guid: c518d3c78be13caeaaad0ba90be8b2ac, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AnimTimeOffset: 0
+    - _BasinDepth: 2.25
+    - _CausticIntensity: 0.72
+    - _ChromaticDispersion: 0.0028
+    - _Cull: 1
+    - _EdgeSoftness: 0.18
+    - _EnableAnimation: 1
+    - _EnableWind: 1
+    - _HeightAttenuation: 0.075
+    - _IndoorBounceStrength: 0.35
+    - _LutMaxCaustic: 4
+    - _LutMaxSlope: 0.45
+    - _NormalCutoff: 0.1
+    - _ProjectorMode: 0
+    - _RippleStrength: 1
+    - _SunInfluence: 0.55
+    - _SyncWithCompanion: 1
+    - _WaterSurfaceY: -0.15
+    - _WaveSpeed: 1
+    - _WaveTiling: 0.24
+    - _WindAngleDeg: 28
+    - _ZTest: 8
+    m_Colors:
+    - _CausticColor: {r: 0.58, g: 0.88, b: 1, a: 1}
+    - _CompanionGuidA: {r: 29998, g: 12307, b: 9258, a: 45452}
+    - _CompanionGuidB: {r: 27518, g: 1773, b: 2481, a: 27954}
+  m_BuildTextureStacks: []

@@ -26,6 +26,8 @@ namespace Is.Pig.WoterShoder.Tests.Editor
                 Assert.IsNotNull(first.transform.Find(WoterVrcMirrorConfigurator.ProbeChildName));
                 Assert.IsNotNull(first.transform.Find("ReflectionArch_Lintel"));
                 Assert.IsNotNull(first.transform.Find("ShoreCyanGlassScreen"));
+                Assert.IsNotNull(first.transform.Find("IndoorPoolPavilion"));
+                Assert.IsNotNull(first.transform.Find("IndoorPoolPavilion/IndoorPoolPatternProjector"));
                 Assert.IsNotNull(RenderSettings.sun);
                 Assert.AreEqual(1.15f, RenderSettings.sun.intensity, 1e-3f);
                 Assert.IsNotNull(deck.GetComponent<BoxCollider>());

@@ -26,7 +26,7 @@ namespace Is.Pig.WoterShoder.Editor
             {
                 if (EditorApplication.isPlayingOrWillChangePlaymode) return;
                 GameObject existing = GameObject.Find(ShowcaseRootName);
-                if (existing == null || existing.transform.Find("ReflectionArch_Lintel") != null) return;
+                if (existing == null || existing.transform.Find("IndoorPoolPavilion") != null) return;
                 PopulateActiveScene(saveScene: true);
                 AssetDatabase.SaveAssets();
             };
@@ -80,11 +80,15 @@ namespace Is.Pig.WoterShoder.Editor
             {
                 mainCam.transform.position = new Vector3(0.0f, 1.65f, -2.4f);
                 mainCam.transform.rotation = Quaternion.Euler(14.0f, 0.0f, 0.0f);
+                mainCam.depthTextureMode |= DepthTextureMode.Depth;
             }
 
             SpawnLinkedWaterPlane(root.transform, waterPrefab, waterMat);
             BuildShorelineAndUnderwaterRamp(root.transform, floorMat);
             BuildSubmergedAndReflectionProps(root.transform, floorMat, saveScene);
+            Material pavilionStone = WoterProjectorPrefabBuilder.GetOrCreateShowcaseMaterial(
+                ShowcaseMatFolder, "WoterPavilionStone.mat", new Color(0.76f, 0.78f, 0.80f, 1.0f), saveScene);
+            WoterProjectorPrefabBuilder.SpawnIndoorPoolPavilion(root.transform, pkgRoot, pavilionStone);
 
             Scene active = SceneManager.GetActiveScene();
             EditorSceneManager.MarkSceneDirty(active);
@@ -192,9 +196,12 @@ namespace Is.Pig.WoterShoder.Editor
                 if (floorMat != null) s.GetComponent<Renderer>().sharedMaterial = floorMat;
             }
 
-            Material archMat = GetOrCreateShowcaseMaterial("WoterTerracottaArch.mat", new Color(0.92f, 0.48f, 0.22f, 1.0f), persistAssets);
-            Material cyanGlass = GetOrCreateShowcaseMaterial("WoterCyanGlass.mat", new Color(0.18f, 0.88f, 0.96f, 0.42f), persistAssets);
-            Material amberGlass = GetOrCreateShowcaseMaterial("WoterAmberGlass.mat", new Color(1.00f, 0.76f, 0.20f, 0.46f), persistAssets);
+            Material archMat = WoterProjectorPrefabBuilder.GetOrCreateShowcaseMaterial(
+                ShowcaseMatFolder, "WoterTerracottaArch.mat", new Color(0.92f, 0.48f, 0.22f, 1.0f), persistAssets);
+            Material cyanGlass = WoterProjectorPrefabBuilder.GetOrCreateShowcaseMaterial(
+                ShowcaseMatFolder, "WoterCyanGlass.mat", new Color(0.18f, 0.88f, 0.96f, 0.42f), persistAssets);
+            Material amberGlass = WoterProjectorPrefabBuilder.GetOrCreateShowcaseMaterial(
+                ShowcaseMatFolder, "WoterAmberGlass.mat", new Color(1.00f, 0.76f, 0.20f, 0.46f), persistAssets);
 
             CreateBoxBlock(parent, "ReflectionArch_Left", new Bounds(new Vector3(-4.2f, 1.6f, 13.5f), new Vector3(1.2f, 5.2f, 1.2f)), archMat);
             CreateBoxBlock(parent, "ReflectionArch_Right", new Bounds(new Vector3(4.2f, 1.6f, 13.5f), new Vector3(1.2f, 5.2f, 1.2f)), archMat);
@@ -202,38 +209,6 @@ namespace Is.Pig.WoterShoder.Editor
 
             CreateBoxBlock(parent, "ShoreCyanGlassScreen", new Bounds(new Vector3(3.6f, 1.05f, 2.2f), new Vector3(2.2f, 2.3f, 0.10f)), cyanGlass);
             CreateBoxBlock(parent, "WadingAmberGlassScreen", new Bounds(new Vector3(-3.3f, 0.75f, 3.4f), new Vector3(2.0f, 2.2f, 0.10f)), amberGlass);
-        }
-
-        private static Material GetOrCreateShowcaseMaterial(string fileName, Color color, bool persist)
-        {
-            bool transparent = color.a < 0.99f;
-            string assetPath = ShowcaseMatFolder + "/" + fileName;
-            Material mat = persist ? AssetDatabase.LoadAssetAtPath<Material>(assetPath) : null;
-            if (mat == null)
-            {
-                mat = new Material(Shader.Find("Standard")) { name = Path.GetFileNameWithoutExtension(fileName) };
-                if (persist && Directory.Exists("Assets"))
-                {
-                    Directory.CreateDirectory(ShowcaseMatFolder);
-                    AssetDatabase.ImportAsset(ShowcaseMatFolder);
-                    AssetDatabase.CreateAsset(mat, assetPath);
-                }
-            }
-
-            mat.color = color;
-            mat.SetFloat("_Glossiness", transparent ? 0.88f : 0.35f);
-            if (transparent)
-            {
-                mat.SetFloat("_Mode", 3.0f);
-                mat.SetInt("_SrcBlend", (int)BlendMode.One);
-                mat.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
-                mat.SetInt("_ZWrite", 0);
-                mat.EnableKeyword("_ALPHAPREMULTIPLY_ON");
-                mat.renderQueue = (int)RenderQueue.Transparent;
-            }
-
-            if (persist) EditorUtility.SetDirty(mat);
-            return mat;
         }
 
         private static GameObject CreateBoxBlock(Transform parent, string name, Bounds box, Material mat)

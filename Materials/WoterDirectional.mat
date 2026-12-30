@@ -51,7 +51,7 @@ Material:
     - _EnableWind: 1
     - _LutMaxSlope: 0.45
     - _MinAmbientFloor: 0.02
-    - _MirrorDistortion: 0.085
+    - _MirrorDistortion: 0.032
     - _OpticalDepth: 0.2
     - _OrbitalWarp: 1
     - _ReflectionIntensity: 1

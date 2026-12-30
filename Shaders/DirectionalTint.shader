@@ -13,7 +13,7 @@ Shader "Etoile/WoterShoder/DirectionalTint"
         [KeywordEnum(Probes, AvatarMirrorAndProbes, FullMirror)] _ReflectionMode ("Reflection Mode", Float) = 0
         [Toggle] _EnableBoxProjection ("Box-Projected Reflection Probes", Float) = 1
         _ReflectionIntensity ("Reflection Intensity", Range(0.0, 2.0)) = 1.00
-        _MirrorDistortion ("Planar Mirror Wave Distortion", Range(0.0, 0.35)) = 0.085
+        _MirrorDistortion ("Planar Mirror Wave Distortion", Range(0.0, 0.25)) = 0.032
         _HorizonSkyColor ("Horizon Fallback Tint (RGB)", Color) = (0.48, 0.72, 0.93, 1.0)
         _ZenithSkyColor ("Zenith Fallback Tint (RGB)", Color) = (0.18, 0.42, 0.74, 1.0)
         _MinAmbientFloor ("Minimum Unlit Floor", Range(0.0, 0.25)) = 0.02

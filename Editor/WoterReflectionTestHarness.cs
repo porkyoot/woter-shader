@@ -44,35 +44,10 @@ namespace Is.Pig.WoterShoder.Editor
 
         public static ReflectionSuiteReport RunReflectionSuite(string outputDir, int viewRes = 256)
         {
-            Directory.CreateDirectory(outputDir);
-            LutBakeSettings cfg = LutBakeSettings.Default;
-            Texture2D lut = AssetDatabase.LoadAssetAtPath<Texture2D>(WoterDistortionLutBaker.ResolveDefaultLutAssetPath());
-            bool ownsLut = false;
-            if (lut == null)
-            {
-                lut = WoterDistortionLutBaker.CreateInMemoryLutTexture(WoterDistortionLutBaker.SynthesizePixels(cfg), cfg.Resolution);
-                ownsLut = true;
-            }
-
-            List<Texture2D> tiles = new List<Texture2D>();
-            try
-            {
-                using (WoterTestSceneRig rig = WoterTestSceneBuilder.BuildOpticalTestTank(lut, cfg))
-                {
-                    ReflectionSuiteReport report = ExecuteInTank(rig, outputDir, viewRes, tiles);
-                    File.WriteAllText(Path.Combine(outputDir, "reflection_report.json"), JsonUtility.ToJson(report, true));
-                    return report;
-                }
-            }
-            finally
-            {
-                foreach (Texture2D t in tiles)
-                {
-                    if (t != null) UnityEngine.Object.DestroyImmediate(t);
-                }
-
-                if (ownsLut && lut != null) UnityEngine.Object.DestroyImmediate(lut);
-            }
+            return WoterPlanarMirrorSimulator.RunInOpticalTank(
+                outputDir,
+                "reflection_report.json",
+                (rig, tiles) => ExecuteInTank(rig, outputDir, viewRes, tiles));
         }
 
         private static ReflectionSuiteReport ExecuteInTank(

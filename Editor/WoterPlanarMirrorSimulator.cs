@@ -1,4 +1,7 @@
+using System;
+using System.Collections.Generic;
 using System.IO;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -10,7 +13,7 @@ namespace Is.Pig.WoterShoder.Editor
     /// </summary>
     public static class WoterPlanarMirrorSimulator
     {
-        public static void WithTempDirectory(string prefix, System.Action<string> action)
+        public static void WithTempDirectory(string prefix, Action<string> action)
         {
             string tempDir = Path.Combine(Path.GetTempPath(), prefix + Path.GetRandomFileName());
             Directory.CreateDirectory(tempDir);
@@ -21,6 +24,42 @@ namespace Is.Pig.WoterShoder.Editor
             finally
             {
                 if (Directory.Exists(tempDir)) Directory.Delete(tempDir, recursive: true);
+            }
+        }
+
+        public static T RunInOpticalTank<T>(
+            string outputDir,
+            string reportFileName,
+            Func<WoterTestSceneRig, List<Texture2D>, T> execute)
+        {
+            Directory.CreateDirectory(outputDir);
+            LutBakeSettings cfg = LutBakeSettings.Default;
+            Texture2D lut = AssetDatabase.LoadAssetAtPath<Texture2D>(WoterDistortionLutBaker.ResolveDefaultLutAssetPath());
+            bool ownsLut = false;
+            if (lut == null)
+            {
+                lut = WoterDistortionLutBaker.CreateInMemoryLutTexture(WoterDistortionLutBaker.SynthesizePixels(cfg), cfg.Resolution);
+                ownsLut = true;
+            }
+
+            List<Texture2D> tiles = new List<Texture2D>();
+            try
+            {
+                using (WoterTestSceneRig rig = WoterTestSceneBuilder.BuildOpticalTestTank(lut, cfg))
+                {
+                    T report = execute(rig, tiles);
+                    File.WriteAllText(Path.Combine(outputDir, reportFileName), JsonUtility.ToJson(report, true));
+                    return report;
+                }
+            }
+            finally
+            {
+                foreach (Texture2D t in tiles)
+                {
+                    if (t != null) UnityEngine.Object.DestroyImmediate(t);
+                }
+
+                if (ownsLut && lut != null) UnityEngine.Object.DestroyImmediate(lut);
             }
         }
 
@@ -60,7 +99,7 @@ namespace Is.Pig.WoterShoder.Editor
             {
                 GL.invertCulling = prevInvert;
                 mirrorCam.targetTexture = null;
-                Object.DestroyImmediate(mirrorCamGo);
+                UnityEngine.Object.DestroyImmediate(mirrorCamGo);
             }
 
             return mirrorRt;
@@ -87,7 +126,7 @@ namespace Is.Pig.WoterShoder.Editor
             }
             finally
             {
-                Object.DestroyImmediate(camGo);
+                UnityEngine.Object.DestroyImmediate(camGo);
             }
         }
 

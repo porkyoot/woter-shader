@@ -122,10 +122,43 @@ namespace Is.Pig.WoterShoder.Editor
         public static bool PropagateIfLocked(Material editedMaterial)
         {
             if (!IsSyncLocked(editedMaterial)) return false;
-            Material companion = WoterCompanionMaterialLocator.ResolveCompanion(editedMaterial);
-            if (companion == null || companion == editedMaterial) return false;
-            SyncSharedSettings(editedMaterial, companion);
+
+            if (WoterCompanionMaterialLocator.IsSurfaceWaterMaterial(editedMaterial))
+            {
+                System.Collections.Generic.List<Material> dependents =
+                    WoterCompanionMaterialLocator.ResolveAllDependentMaterials(editedMaterial);
+                bool anySynced = false;
+                for (int i = 0; i < dependents.Count; i++)
+                {
+                    if (IsSyncLocked(dependents[i]))
+                    {
+                        SyncSharedSettings(editedMaterial, dependents[i]);
+                        anySynced = true;
+                    }
+                }
+
+                return anySynced;
+            }
+
+            Material surface = WoterCompanionMaterialLocator.ResolveCompanion(editedMaterial);
+            if (surface == null || surface == editedMaterial) return false;
+            SyncSharedSettings(editedMaterial, surface);
+            PropagateSurfaceToOtherDependents(surface, editedMaterial);
             return true;
+        }
+
+        private static void PropagateSurfaceToOtherDependents(Material surface, Material origin)
+        {
+            if (!IsSyncLocked(surface)) return;
+            System.Collections.Generic.List<Material> dependents =
+                WoterCompanionMaterialLocator.ResolveAllDependentMaterials(surface);
+            for (int i = 0; i < dependents.Count; i++)
+            {
+                if (dependents[i] != origin && IsSyncLocked(dependents[i]))
+                {
+                    SyncSharedSettings(surface, dependents[i]);
+                }
+            }
         }
 
         private static bool HasSameLutTexture(Material first, Material second)

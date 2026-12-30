@@ -139,7 +139,9 @@ namespace Is.Pig.WoterShoder.Editor
                 if (parent != null) probeGo.transform.SetParent(parent, worldPositionStays: true);
             }
 
-            probeGo.transform.position = new Vector3(b.center.x, b.center.y + 1.6f, b.center.z);
+            // Anchor probe low near the reflecting water surface (+0.35m) with tight architectural box bounds
+            // to eliminate vertical and horizontal box-projection parallax offset on shoreline walls and arches.
+            probeGo.transform.position = new Vector3(b.center.x, b.center.y + 0.35f, b.center.z);
             ReflectionProbe probe = probeGo.GetComponent<ReflectionProbe>();
             if (probe == null) probe = Undo.AddComponent<ReflectionProbe>(probeGo);
 
@@ -150,8 +152,11 @@ namespace Is.Pig.WoterShoder.Editor
             probe.boxProjection = true;
             probe.resolution = 256;
             probe.cullingMask = PlanarReflectionMath.ComputeFullMirrorLayerMask() & ~PlanarReflectionMath.ComputeAvatarOnlyLayerMask();
-            probe.size = new Vector3(Mathf.Max(b.size.x + 12.0f, 30.0f), 32.0f, Mathf.Max(b.size.z + 12.0f, 30.0f));
-            probe.center = new Vector3(0.0f, 8.0f, 0.0f);
+            probe.size = new Vector3(
+                Mathf.Clamp(b.size.x, 18.0f, 34.0f),
+                16.0f,
+                Mathf.Clamp(b.size.z, 18.0f, 34.0f));
+            probe.center = new Vector3(0.0f, 4.5f, 0.0f);
             return probe;
         }
 

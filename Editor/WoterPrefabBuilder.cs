@@ -31,6 +31,7 @@ namespace Is.Pig.WoterShoder.Editor
             WoterCompanionMaterialLocator.LinkCompanionPair(mat, floorMat);
             WoterMaterialSyncService.SetSyncLocked(mat, true);
             WoterMaterialSyncService.SyncSharedSettings(mat, floorMat);
+            WoterProjectorPrefabBuilder.BuildDefaultProjectorPackageAssets(pkgRoot, lut, mat);
             GameObject prefab = CreateOrUpdatePlanePrefab(pkgRoot + "/Prefabs/" + PrefabFileName, mat);
             AssetDatabase.SaveAssets();
             Debug.Log($"[WoterShoder] Built water materials and plane prefab under {pkgRoot}");
@@ -175,7 +176,7 @@ namespace Is.Pig.WoterShoder.Editor
             mat.SetColor("_CrestScatterColor", new Color(0.10f, 0.52f, 0.62f, 1.0f));
             mat.SetFloat("_EnableBoxProjection", 1.0f);
             mat.SetFloat("_ReflectionIntensity", 1.0f);
-            mat.SetFloat("_MirrorDistortion", 0.085f);
+            mat.SetFloat("_MirrorDistortion", 0.032f);
             mat.SetFloat("_Cull", 0.0f);
             mat.SetFloat(WoterMaterialSyncService.SyncLockProp, 1.0f);
             WoterMaterialSyncService.SetAnimationEnabled(mat, true);

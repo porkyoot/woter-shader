@@ -103,9 +103,10 @@ inline half3 SampleWoterProbeCubemaps(
 inline half4 SampleWoterStereoPlanarMirror(float4 mirrorScreenPos, half2 worldSlopeXz, half distortion)
 {
     float invW = rcp(max(mirrorScreenPos.w, 1e-4f));
-    // Attenuate screen-space UV distortion gently with distance so far horizon edges stay crisp.
-    float distScale = saturate(3.5f * invW + 0.25f);
-    float2 uv = mirrorScreenPos.xy * invW + (float2)worldSlopeXz * ((float)distortion * distScale);
+    // Transform world wave slope into camera view space so ripples distort screen-aligned regardless of yaw/pitch.
+    float2 viewSlope = mul((float3x3)UNITY_MATRIX_V, float3((float)worldSlopeXz.x, 0.0f, (float)worldSlopeXz.y)).xy;
+    float distScale = saturate(2.2f * invW + 0.18f);
+    float2 uv = mirrorScreenPos.xy * invW + viewSlope * ((float)distortion * distScale);
     uv = clamp(uv, float2(0.002f, 0.002f), float2(0.998f, 0.998f));
 
     #if defined(UNITY_SINGLE_PASS_STEREO) || defined(UNITY_STEREO_INSTANCING_ENABLED) || defined(UNITY_STEREO_MULTIVIEW_ENABLED)

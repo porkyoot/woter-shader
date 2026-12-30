@@ -64,9 +64,9 @@ namespace Is.Pig.WoterShoder.Editor
             if (activeMat == null) return;
             WoterSyncStatus status = EvaluateStatus(activeMat);
             string stateKey = WoterAccordionDrawer.BuildStateKey(shaderTag, "companion_sync");
-            string headerTitle = status.IsLocked
-                ? "Surface <-> Underwater Sync (Locked)"
-                : "Surface <-> Underwater Sync (Unlocked)";
+            bool isProjector = activeMat.shader != null && activeMat.shader.name == WoterCompanionMaterialLocator.ProjectorShaderName;
+            string syncScope = isProjector ? "Surface <-> Projector Sync" : "Surface <-> Underwater Sync";
+            string headerTitle = status.IsLocked ? (syncScope + " (Locked)") : (syncScope + " (Unlocked)");
 
             bool nextLocked = WoterAccordionDrawer.DrawToggleCard(stateKey, headerTitle, status.IsLocked, () =>
             {
