@@ -1,0 +1,9 @@
+{
+  "name": "com.studio.is-pig-woter-shoder",
+  "displayName": "is-pig-woter-shoder",
+  "version": "0.1.0",
+  "unity": "2022.3",
+  "vpmDependencies": {
+    "com.vrchat.base": ">=3.7.0"
+  }
+}
