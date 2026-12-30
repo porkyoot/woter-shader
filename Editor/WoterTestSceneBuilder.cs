@@ -83,6 +83,7 @@ namespace Is.Pig.WoterShoder.Editor
             Material skyMat = CreateProceduralSky(skyShader);
             Material waterMat = CreateWaterMaterial(waterShader, lutTexture);
             Material floorMat = CreateFloorMaterial(floorShader, lutTexture, settings);
+            WoterMaterialSyncService.SyncSharedSettings(waterMat, floorMat);
 
             GameObject root = new GameObject("__WoterOpticalTestTank__");
             CreateSunLight(root.transform);

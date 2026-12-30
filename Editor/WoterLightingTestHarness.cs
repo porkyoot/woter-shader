@@ -55,7 +55,7 @@ namespace Is.Pig.WoterShoder.Editor
                 }
 
                 string sheetName = underwaterCamera ? "06_underwater_lighting_sheet.png" : "05_lighting_reactivity_sheet.png";
-                Write2x2Sheet(Path.Combine(outputDir, sheetName), res, batch.SheetTiles);
+                LutDiagnosticSheetRenderer.Write2x2TileSheet(Path.Combine(outputDir, sheetName), res, batch.SheetTiles);
                 return batch.Metrics;
             }
             finally
@@ -172,25 +172,6 @@ namespace Is.Pig.WoterShoder.Editor
             Vector3 bakedDir = new Vector3(0.25f, 0.72f, 0.65f).normalized;
             sh.AddDirectionalLight(bakedDir, new Color(0.95f, 0.92f, 0.82f), 0.95f);
             RenderSettings.ambientProbe = sh;
-        }
-
-        private static void Write2x2Sheet(string sheetPath, int tileRes, List<Texture2D> tiles)
-        {
-            if (tiles.Count < 4) return;
-            Texture2D sheet = new Texture2D(tileRes * 2, tileRes * 2, TextureFormat.RGBA32, false, false);
-            try
-            {
-                sheet.SetPixels(0, tileRes, tileRes, tileRes, tiles[0].GetPixels());
-                sheet.SetPixels(tileRes, tileRes, tileRes, tileRes, tiles[1].GetPixels());
-                sheet.SetPixels(0, 0, tileRes, tileRes, tiles[2].GetPixels());
-                sheet.SetPixels(tileRes, 0, tileRes, tileRes, tiles[3].GetPixels());
-                sheet.Apply();
-                File.WriteAllBytes(sheetPath, sheet.EncodeToPNG());
-            }
-            finally
-            {
-                Object.DestroyImmediate(sheet);
-            }
         }
     }
 }

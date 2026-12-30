@@ -11,9 +11,23 @@ Shader "Etoile/WoterShoder/UnderwaterCausticFloor"
 
         [NoScaleOffset] _DistortionLUT ("Distortion LUT (RG=Slope B=Height A=Caustic)", 2D) = "gray" {}
         _WaveTiling ("Caustic Projection Tiling", Float) = 0.24
+        _LutMaxSlope ("LUT Max Encoded Slope", Float) = 0.45
         _LutMaxCaustic ("LUT Max Caustic Irradiance", Float) = 4.0
+        _RippleStrength ("Surface Ripple Coupling", Range(0.0, 2.5)) = 1.00
+        _WaterIOR ("Water Index of Refraction", Range(1.05, 2.0)) = 1.3333
         _CausticIntensity ("Caustic Strength", Range(0.0, 2.5)) = 0.90
         _ChromaticDispersion ("Prismatic Dispersion", Range(0.0, 0.01)) = 0.0018
+
+        [Header(Dispersive Wave Animation)]
+        [Toggle(_WOTER_ANIMATION_ON)] _EnableAnimation ("Enable Wave Animation", Float) = 1
+        _WaveSpeed ("Wave Animation Speed", Range(0.0, 4.0)) = 1.00
+        _BasinDepth ("Water Basin Depth H (meters)", Range(0.05, 20.0)) = 2.25
+        _WindAngleDeg ("Dominant Wind Angle (deg)", Range(0.0, 360.0)) = 28.0
+        [HideInInspector] _AnimTimeOffset ("Manual Time Offset", Float) = 0.0
+
+        [HideInInspector] _SyncWithCompanion ("Auto-Sync Companion Material", Float) = 1
+        [HideInInspector] _CompanionGuidA ("Companion Asset GUID Low", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _CompanionGuidB ("Companion Asset GUID High", Vector) = (0, 0, 0, 0)
     }
 
     SubShader
@@ -31,6 +45,7 @@ Shader "Etoile/WoterShoder/UnderwaterCausticFloor"
             #pragma target 3.0
             #pragma multi_compile_fwdbase
             #pragma multi_compile_instancing
+            #pragma shader_feature_local _WOTER_ANIMATION_ON
 
             #include "WoterCausticFloorPasses.cginc"
 
@@ -64,6 +79,7 @@ Shader "Etoile/WoterShoder/UnderwaterCausticFloor"
             #pragma target 3.0
             #pragma multi_compile_fwdadd_fullshadows
             #pragma multi_compile_instancing
+            #pragma shader_feature_local _WOTER_ANIMATION_ON
 
             #include "WoterCausticFloorPasses.cginc"
 
@@ -83,5 +99,6 @@ Shader "Etoile/WoterShoder/UnderwaterCausticFloor"
         }
     }
 
+    CustomEditor "Is.Pig.WoterShoder.Editor.WoterCausticFloorShaderGui"
     Fallback Off
 }

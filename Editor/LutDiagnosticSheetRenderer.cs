@@ -72,5 +72,24 @@ namespace Is.Pig.WoterShoder.Editor
             byte b = (byte)Mathf.Clamp((int)(120 + sample.b * 0.45f), 0, 255);
             return new Color32(r, g, b, 255);
         }
+
+        public static void Write2x2TileSheet(string sheetPath, int tileRes, System.Collections.Generic.IReadOnlyList<Texture2D> tiles)
+        {
+            if (tiles == null || tiles.Count < 4) return;
+            Texture2D sheet = new Texture2D(tileRes * 2, tileRes * 2, TextureFormat.RGBA32, false, false);
+            try
+            {
+                sheet.SetPixels(0, tileRes, tileRes, tileRes, tiles[0].GetPixels());
+                sheet.SetPixels(tileRes, tileRes, tileRes, tileRes, tiles[1].GetPixels());
+                sheet.SetPixels(0, 0, tileRes, tileRes, tiles[2].GetPixels());
+                sheet.SetPixels(tileRes, 0, tileRes, tileRes, tiles[3].GetPixels());
+                sheet.Apply();
+                System.IO.File.WriteAllBytes(sheetPath, sheet.EncodeToPNG());
+            }
+            finally
+            {
+                Object.DestroyImmediate(sheet);
+            }
+        }
     }
 }

@@ -27,7 +27,10 @@ namespace Is.Pig.WoterShoder.Editor
             string pkgRoot = ResolvePackageAssetRoot();
             Texture2D lut = EnsureLutLoaded(pkgRoot);
             Material mat = CreateOrUpdateWaterMaterial(pkgRoot + "/Materials/" + MaterialFileName, lut);
-            CreateOrUpdateCausticFloorMaterial(pkgRoot + "/Materials/" + FloorMaterialFileName, lut);
+            Material floorMat = CreateOrUpdateCausticFloorMaterial(pkgRoot + "/Materials/" + FloorMaterialFileName, lut);
+            WoterCompanionMaterialLocator.LinkCompanionPair(mat, floorMat);
+            WoterMaterialSyncService.SetSyncLocked(mat, true);
+            WoterMaterialSyncService.SyncSharedSettings(mat, floorMat);
             GameObject prefab = CreateOrUpdatePlanePrefab(pkgRoot + "/Prefabs/" + PrefabFileName, mat);
             AssetDatabase.SaveAssets();
             Debug.Log($"[WoterShoder] Built water materials and plane prefab under {pkgRoot}");
@@ -95,11 +98,19 @@ namespace Is.Pig.WoterShoder.Editor
 
             LutBakeSettings cfg = LutBakeSettings.Default;
             if (lut != null) mat.SetTexture("_DistortionLUT", lut);
+            mat.SetFloat("_LutMaxSlope", cfg.MaxEncodedSlope);
             mat.SetFloat("_LutMaxCaustic", cfg.MaxCausticIrradiance);
             mat.SetFloat("_WaveTiling", 0.24f);
+            mat.SetFloat("_RippleStrength", 1.00f);
+            mat.SetFloat("_WaterIOR", cfg.WaterIor);
+            mat.SetFloat("_WaveSpeed", 1.00f);
+            mat.SetFloat("_BasinDepth", 2.25f);
+            mat.SetFloat("_WindAngleDeg", 28.0f);
             mat.SetFloat("_WaterSurfaceY", -0.15f);
             mat.SetFloat("_CausticIntensity", 0.92f);
             mat.SetFloat("_ChromaticDispersion", 0.0018f);
+            mat.SetFloat(WoterMaterialSyncService.SyncLockProp, 1.0f);
+            WoterMaterialSyncService.SetAnimationEnabled(mat, true);
             mat.enableInstancing = true;
             EditorUtility.SetDirty(mat);
             return mat;
@@ -149,6 +160,10 @@ namespace Is.Pig.WoterShoder.Editor
             mat.SetFloat("_LutMaxSlope", cfg.MaxEncodedSlope);
             mat.SetFloat("_WaveTiling", 0.24f);
             mat.SetFloat("_RippleStrength", 1.00f);
+            mat.SetFloat("_WaveSpeed", 1.00f);
+            mat.SetFloat("_BasinDepth", 2.25f);
+            mat.SetFloat("_WindAngleDeg", 28.0f);
+            mat.SetFloat("_OrbitalWarp", 1.00f);
             mat.SetFloat("_WaterIOR", cfg.WaterIor);
             mat.SetFloat("_OpticalDepth", 0.20f);
             mat.SetColor("_DownColor", new Color(0.03f, 0.30f, 0.40f, 0.20f));
@@ -157,6 +172,8 @@ namespace Is.Pig.WoterShoder.Editor
             mat.SetColor("_ZenithSkyColor", new Color(0.18f, 0.42f, 0.74f, 1.0f));
             mat.SetColor("_CrestScatterColor", new Color(0.10f, 0.52f, 0.62f, 1.0f));
             mat.SetFloat("_Cull", 0.0f);
+            mat.SetFloat(WoterMaterialSyncService.SyncLockProp, 1.0f);
+            WoterMaterialSyncService.SetAnimationEnabled(mat, true);
             mat.enableInstancing = true;
         }
 

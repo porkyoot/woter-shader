@@ -20,6 +20,14 @@ Shader "Etoile/WoterShoder/DirectionalTint"
         _LutMaxSlope ("LUT Max Encoded Slope", Float) = 0.45
         _RippleStrength ("Surface Ripple Strength", Range(0.0, 2.5)) = 1.00
 
+        [Header(Dispersive Wave Animation)]
+        [Toggle(_WOTER_ANIMATION_ON)] _EnableAnimation ("Enable Wave Animation", Float) = 1
+        _WaveSpeed ("Wave Animation Speed", Range(0.0, 4.0)) = 1.00
+        _BasinDepth ("Water Basin Depth H (meters)", Range(0.05, 20.0)) = 2.25
+        _WindAngleDeg ("Dominant Wind Angle (deg)", Range(0.0, 360.0)) = 28.0
+        _OrbitalWarp ("Stokes Orbital Harmonic Warp", Range(0.0, 2.0)) = 1.00
+        [HideInInspector] _AnimTimeOffset ("Manual Time Offset", Float) = 0.0
+
         [Header(Physical Dielectric Optics)]
         _WaterIOR ("Water Index of Refraction", Range(1.05, 2.0)) = 1.3333
         _SunGlintIntensity ("Solar Glint Intensity", Range(0.0, 3.0)) = 0.75
@@ -29,6 +37,10 @@ Shader "Etoile/WoterShoder/DirectionalTint"
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull Mode (Off enables Underwater Snells Window)", Float) = 0
         [Enum(UnityEngine.Rendering.BlendMode)] _SrcBlend ("Src Blend", Float) = 5
         [Enum(UnityEngine.Rendering.BlendMode)] _DstBlend ("Dst Blend", Float) = 10
+
+        [HideInInspector] _SyncWithCompanion ("Auto-Sync Companion Material", Float) = 1
+        [HideInInspector] _CompanionGuidA ("Companion Asset GUID Low", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _CompanionGuidB ("Companion Asset GUID High", Vector) = (0, 0, 0, 0)
     }
 
     SubShader
@@ -58,6 +70,7 @@ Shader "Etoile/WoterShoder/DirectionalTint"
             #pragma target 3.0
             #pragma multi_compile_fwdbase
             #pragma multi_compile_instancing
+            #pragma shader_feature_local _WOTER_ANIMATION_ON
 
             #include "WoterSurfacePasses.cginc"
 
@@ -94,6 +107,7 @@ Shader "Etoile/WoterShoder/DirectionalTint"
             #pragma target 3.0
             #pragma multi_compile_fwdadd
             #pragma multi_compile_instancing
+            #pragma shader_feature_local _WOTER_ANIMATION_ON
 
             #include "WoterSurfacePasses.cginc"
 
@@ -113,5 +127,6 @@ Shader "Etoile/WoterShoder/DirectionalTint"
         }
     }
 
+    CustomEditor "Is.Pig.WoterShoder.Editor.WoterDirectionalShaderGui"
     Fallback Off
 }

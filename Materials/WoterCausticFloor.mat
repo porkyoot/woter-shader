@@ -11,7 +11,8 @@ Material:
   m_Shader: {fileID: 4800000, guid: 92a3b4c5d6e74f01289abcdef0123456, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
+  m_ValidKeywords:
+  - _WOTER_ANIMATION_ON
   m_InvalidKeywords: []
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 1
@@ -29,15 +30,26 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _AnimTimeOffset: 0
+    - _BasinDepth: 2.25
     - _CausticIntensity: 0.92
     - _CheckerScale: 1
     - _ChromaticDispersion: 0.0018
+    - _EnableAnimation: 1
     - _LutMaxCaustic: 4
+    - _LutMaxSlope: 0.45
+    - _RippleStrength: 1
+    - _SyncWithCompanion: 1
+    - _WaterIOR: 1.3333
     - _WaterSurfaceY: -0.15
+    - _WaveSpeed: 1
     - _WaveTiling: 0.24
+    - _WindAngleDeg: 28
     m_Colors:
     - _AbsorptionTint: {r: 0.23999995, g: 0.65999997, b: 0.78, a: 1}
     - _AltColor: {r: 0.43999997, g: 0.53999996, b: 0.62, a: 1}
     - _BaseColor: {r: 0.64, g: 0.73, b: 0.78999996, a: 1}
+    - _CompanionGuidA: {r: 29998, g: 12307, b: 9258, a: 45452}
+    - _CompanionGuidB: {r: 27518, g: 1773, b: 2481, a: 27954}
     - _DeepFogColor: {r: 0.04, g: 0.23999995, b: 0.37999994, a: 1}
   m_BuildTextureStacks: []

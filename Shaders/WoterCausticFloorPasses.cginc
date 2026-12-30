@@ -2,6 +2,7 @@
 #define WOTER_CAUSTIC_FLOOR_PASSES_INCLUDED
 
 #include "WoterLighting.cginc"
+#include "WoterWaveAnimation.cginc"
 
 sampler2D _DistortionLUT;
 half4 _BaseColor;
@@ -11,9 +12,16 @@ half4 _DeepFogColor;
 float _CheckerScale;
 float _WaterSurfaceY;
 float _WaveTiling;
+half _LutMaxSlope;
 half _LutMaxCaustic;
+half _RippleStrength;
+half _WaterIOR;
 half _CausticIntensity;
 half _ChromaticDispersion;
+float _WaveSpeed;
+float _BasinDepth;
+float _WindAngleDeg;
+float _AnimTimeOffset;
 
 inline half3 SampleFloorAlbedoAndAbsorption(float3 worldPos, out float submergence)
 {
@@ -27,17 +35,20 @@ inline half3 SampleFloorAlbedoAndAbsorption(float3 worldPos, out float submergen
 
 inline half3 SampleProjectedCaustics(float3 worldPos, half3 worldNormal, float3 lightDir, float submergence)
 {
+    float eta = 1.0f / max((float)_WaterIOR, 1.01f);
+    float2 refractedXz = lightDir.xz * eta;
+    float sin2ThetaT = dot(refractedXz, refractedXz);
+    float refractedY = sqrt(max(1.0f - sin2ThetaT, 0.06f));
+
     float2 sunHorizontal = normalize(lightDir.xz + float2(1e-4f, 1e-4f));
-    float2 rayProjXz = worldPos.xz + (lightDir.xz / max(lightDir.y, 0.22f)) * submergence;
-    float2 uv = rayProjXz * _WaveTiling;
-    float2 dispVec = sunHorizontal * _ChromaticDispersion;
+    float2 rayProjXz = worldPos.xz + (refractedXz / refractedY) * submergence;
+    float timeSec = _Time.y + _AnimTimeOffset;
+    half effectiveIntensity = _CausticIntensity * clamp(_RippleStrength, 0.0h, 1.5h);
 
-    half cR = DecodeWoterCaustic(tex2D(_DistortionLUT, uv + dispVec).a, _LutMaxCaustic);
-    half cG = DecodeWoterCaustic(tex2D(_DistortionLUT, uv).a, _LutMaxCaustic);
-    half cB = DecodeWoterCaustic(tex2D(_DistortionLUT, uv - dispVec).a, _LutMaxCaustic);
+    half3 caustic = SampleAnimatedFloorCaustics(
+        _DistortionLUT, rayProjXz, _WaveTiling, timeSec, _WaveSpeed, _BasinDepth,
+        _WindAngleDeg, sunHorizontal, _LutMaxSlope, _LutMaxCaustic, effectiveIntensity, _ChromaticDispersion);
 
-    half3 rawCaustic = max(half3(cR, cG, cB) - 0.62h, 0.0h) * _CausticIntensity;
-    half3 caustic = rawCaustic / (1.0h + rawCaustic * 0.38h);
     half subMask = saturate((half)(submergence * 4.0f)) * saturate(worldNormal.y * 0.72h + 0.28h)
                  * saturate((half)(lightDir.y * 3.0f));
     return caustic * subMask;
@@ -95,7 +106,6 @@ half4 CausticFragBase(CausticBaseV2f i) : SV_Target
     float3 primaryDir = normalize(_WorldSpaceLightPos0.xyz);
     half directLum = dot(directColor, half3(0.2126h, 0.7152h, 0.0722h));
 
-    // Prevent pitch-black backfaces in unbaked daytime scenes, and dim frozen daytime SH when realtime sun sets below horizon.
     bool hasRealtimeSun = directLum > 1e-4h;
     half sunElevationFactor = hasRealtimeSun
         ? lerp(0.08h, 1.0h, smoothstep(-0.14h, 0.38h, (half)primaryDir.y))
@@ -104,8 +114,8 @@ half4 CausticFragBase(CausticBaseV2f i) : SV_Target
     half3 skyHemisphere = lerp(half3(0.10h, 0.14h, 0.18h), half3(0.20h, 0.28h, 0.38h), n.y * 0.5h + 0.5h) * sunSkyBounce;
     bakedGi = max(bakedGi * sunElevationFactor, skyHemisphere);
 
-    float3 causticDir = directLum > 1e-4h ? primaryDir : (float3)bakedDomDir;
-    half3 causticLightCol = directLum > 1e-4h ? directColor : bakedGi;
+    float3 causticDir = hasRealtimeSun ? primaryDir : (float3)bakedDomDir;
+    half3 causticLightCol = hasRealtimeSun ? directColor : bakedGi;
     half3 caustics = SampleProjectedCaustics(i.worldPos, n, causticDir, submergence) * causticLightCol;
 
     half ndotl = saturate(dot(n, (half3)primaryDir));

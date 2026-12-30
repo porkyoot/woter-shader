@@ -11,7 +11,8 @@ Material:
   m_Shader: {fileID: 4800000, guid: 4f8a2c91b7e34d5a9c106e2f8a4b7d31, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
+  m_ValidKeywords:
+  - _WOTER_ANIMATION_ON
   m_InvalidKeywords: []
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 1
@@ -29,19 +30,28 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _AnimTimeOffset: 0
+    - _BasinDepth: 2.25
     - _CrestScatterStrength: 0.26
     - _Cull: 0
     - _DstBlend: 10
+    - _EnableAnimation: 1
     - _LutMaxSlope: 0.45
     - _MinAmbientFloor: 0.02
     - _OpticalDepth: 0.2
+    - _OrbitalWarp: 1
     - _RippleStrength: 1
     - _SrcBlend: 5
     - _SunGlintIntensity: 0.65
     - _SunRoughness: 0.075
+    - _SyncWithCompanion: 1
     - _WaterIOR: 1.3333
+    - _WaveSpeed: 1
     - _WaveTiling: 0.24
+    - _WindAngleDeg: 28
     m_Colors:
+    - _CompanionGuidA: {r: 4709, g: 45470, b: 23903, a: 30012}
+    - _CompanionGuidB: {r: 18762, g: 50903, b: 5984, a: 64988}
     - _CrestScatterColor: {r: 0.1, g: 0.52, b: 0.62, a: 1}
     - _DownColor: {r: 0.03, g: 0.3, b: 0.4, a: 0.2}
     - _HorizonSkyColor: {r: 0.48, g: 0.72, b: 0.93, a: 1}
