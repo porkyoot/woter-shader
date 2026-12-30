@@ -1,0 +1,14 @@
+{
+  "name": "Is.Pig.WoterShoder.Runtime",
+  "rootNamespace": "Is.Pig.WoterShoder",
+  "references": [],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

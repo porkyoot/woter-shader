@@ -1,8 +1,12 @@
 {
-  "name": "com.studio.is-pig-woter-shoder",
-  "displayName": "is-pig-woter-shoder",
-  "version": "0.1.0",
+  "name": "is.pig.woter-shoder",
+  "displayName": "Etoile: WoterShoder",
+  "version": "2.0.0",
   "unity": "2022.3",
+  "description": "Physically grounded directional water shader suite with surface-gradient & Snell-caustic distortion LUT for VRChat PC & Quest.",
+  "author": {
+    "name": "etoile"
+  },
   "vpmDependencies": {
     "com.vrchat.base": ">=3.7.0"
   }
