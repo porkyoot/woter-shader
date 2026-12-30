@@ -19,22 +19,26 @@ namespace Is.Pig.WoterShoder.Tests.Editor
 
             try
             {
-                int count = WoterVrcMirrorConfigurator.ConfigureSceneWaterForMaterial(
-                    mat, WoterReflectionMode.AvatarMirrorAndProbes);
-                Assert.AreEqual(1, count);
-                Assert.AreEqual(WoterReflectionMode.AvatarMirrorAndProbes, WoterVrcMirrorConfigurator.GetReflectionMode(mat));
-                Assert.IsTrue(mat.IsKeywordEnabled(WoterVrcMirrorConfigurator.AvatarHybridKeyword));
+                int probesCount = WoterVrcMirrorConfigurator.ConfigureSceneWaterForMaterial(
+                    mat, WoterReflectionMode.Probes);
+                Assert.AreEqual(1, probesCount);
+                Assert.AreEqual(WoterReflectionMode.Probes, WoterVrcMirrorConfigurator.GetReflectionMode(mat));
+                Assert.IsTrue(mat.IsKeywordEnabled(WoterVrcMirrorConfigurator.ProbesKeyword));
                 Assert.AreEqual(PlanarReflectionMath.WaterLayer, plane.layer);
-
-                // Plane (10x10 at scale 3x4 = 30x40m) must convert in-place to 2-tri Quad facing +Y (-forward == +Y).
-                Assert.AreEqual("Quad", plane.GetComponent<MeshFilter>().sharedMesh.name);
-                Assert.AreEqual(30.0f, plane.transform.localScale.x, 1e-3f);
-                Assert.AreEqual(40.0f, plane.transform.localScale.y, 1e-3f);
-                Assert.AreEqual(1.0f, Vector3.Dot(-plane.transform.forward, Vector3.up), 1e-4f);
 
                 Transform probeTr = root.transform.Find(WoterVrcMirrorConfigurator.ProbeChildName);
                 Assert.IsNotNull(probeTr);
                 Assert.IsTrue(probeTr.GetComponent<ReflectionProbe>().boxProjection);
+
+                int mirrorCount = WoterVrcMirrorConfigurator.ConfigureSceneWaterForMaterial(
+                    mat, WoterReflectionMode.FullMirror);
+                Assert.AreEqual(1, mirrorCount);
+                Assert.AreEqual(WoterReflectionMode.FullMirror, WoterVrcMirrorConfigurator.GetReflectionMode(mat));
+                Assert.IsTrue(mat.IsKeywordEnabled(WoterVrcMirrorConfigurator.FullMirrorKeyword));
+                Assert.AreEqual("Quad", plane.GetComponent<MeshFilter>().sharedMesh.name);
+                Assert.AreEqual(30.0f, plane.transform.localScale.x, 1e-3f);
+                Assert.AreEqual(40.0f, plane.transform.localScale.y, 1e-3f);
+                Assert.AreEqual(1.0f, Vector3.Dot(-plane.transform.forward, Vector3.up), 1e-4f);
             }
             finally
             {

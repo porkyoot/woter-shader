@@ -8,8 +8,7 @@ namespace Is.Pig.WoterShoder
     public enum WoterReflectionMode
     {
         Probes = 0,
-        AvatarMirrorAndProbes = 1,
-        FullMirror = 2
+        FullMirror = 1
     }
 
     /// <summary>
@@ -83,6 +82,52 @@ namespace Is.Pig.WoterShoder
             Vector3 cPos = worldToCameraMatrix.MultiplyPoint(offsetPos);
             Vector3 cNormal = worldToCameraMatrix.MultiplyVector(n).normalized;
             return new Vector4(cNormal.x, cNormal.y, cNormal.z, -Vector3.Dot(cPos, cNormal));
+        }
+
+        /// <summary>
+        /// Per-pixel smooth containment weight in [0, 1] for a finite Box-Projected Reflection Probe volume.
+        /// Mirrors EvaluateWoterProbeContainment in WoterReflections.cginc to prevent ghost projections outside the box.
+        /// </summary>
+        public static float EvaluateBoxContainmentWeight(Vector3 worldPos, Bounds probeBounds)
+        {
+            Vector3 half = new Vector3(
+                Mathf.Max(probeBounds.extents.x, 0.05f),
+                Mathf.Max(probeBounds.extents.y, 0.05f),
+                Mathf.Max(probeBounds.extents.z, 0.05f));
+            Vector3 delta = worldPos - probeBounds.center;
+            float edgeRatio = Mathf.Max(
+                Mathf.Abs(delta.x) / half.x,
+                Mathf.Max(Mathf.Abs(delta.y) / half.y, Mathf.Abs(delta.z) / half.z));
+            float t = Mathf.Clamp01((edgeRatio - 0.88f) / 0.12f);
+            return 1.0f - (t * t * (3.0f - 2.0f * t));
+        }
+
+        /// <summary>
+        /// Forward-only box-projected cubemap direction (clamped position and non-negative slab distance).
+        /// Mirrors WoterBoxProjectDirection in WoterReflections.cginc.
+        /// </summary>
+        public static Vector3 ComputeBoxProjectedDirection(
+            Vector3 worldPos,
+            Vector3 reflDir,
+            Vector3 probePos,
+            Bounds probeBounds)
+        {
+            Vector3 bMin = probeBounds.min;
+            Vector3 bMax = probeBounds.max;
+            Vector3 clamped = new Vector3(
+                Mathf.Clamp(worldPos.x, bMin.x, bMax.x),
+                Mathf.Clamp(worldPos.y, bMin.y, bMax.y),
+                Mathf.Clamp(worldPos.z, bMin.z, bMax.z));
+            Vector3 safe = new Vector3(
+                Mathf.Abs(reflDir.x) < 1e-5f ? 1e-5f : reflDir.x,
+                Mathf.Abs(reflDir.y) < 1e-5f ? 1e-5f : reflDir.y,
+                Mathf.Abs(reflDir.z) < 1e-5f ? 1e-5f : reflDir.z).normalized;
+
+            float tx = ((safe.x > 0.0f ? bMax.x : bMin.x) - clamped.x) / safe.x;
+            float ty = ((safe.y > 0.0f ? bMax.y : bMin.y) - clamped.y) / safe.y;
+            float tz = ((safe.z > 0.0f ? bMax.z : bMin.z) - clamped.z) / safe.z;
+            float dist = Mathf.Max(Mathf.Min(tx, Mathf.Min(ty, tz)), 0.0f);
+            return (clamped + safe * dist) - probePos;
         }
     }
 }

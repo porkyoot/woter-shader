@@ -3,6 +3,7 @@
 
 #include "WoterLighting.cginc"
 #include "WoterWaveAnimation.cginc"
+#include "WoterDynamicDisplacement.cginc"
 
 sampler2D _DistortionLUT;
 half4 _BaseColor;
@@ -19,6 +20,7 @@ half _WaterIOR;
 half _CausticIntensity;
 half _ChromaticDispersion;
 half _EnableWind;
+half _DynamicWaveStrength;
 float _WaveSpeed;
 float _BasinDepth;
 float _WindAngleDeg;
@@ -46,9 +48,17 @@ inline half3 SampleProjectedCaustics(float3 worldPos, half3 worldNormal, float3 
     float timeSec = _Time.y + _AnimTimeOffset;
     half effectiveIntensity = _CausticIntensity * clamp(_RippleStrength, 0.0h, 1.5h);
 
+    half dynCausticMod = ApplyWoterDynamicCaustics(
+        rayProjXz, _DynamicWaveStrength, (half)min(submergence * 0.42f, 0.85f), rayProjXz);
+
     half3 caustic = SampleAnimatedFloorCaustics(
         _DistortionLUT, rayProjXz, _WaveTiling, timeSec, _WaveSpeed, _BasinDepth,
         _WindAngleDeg, _EnableWind, sunHorizontal, _LutMaxSlope, _LutMaxCaustic, effectiveIntensity, _ChromaticDispersion);
+
+    #if defined(_WOTER_DYNAMIC_DISPLACEMENT_ON)
+        half dynFocus = max(dynCausticMod, -0.35h);
+        caustic = max(caustic * (1.0h + dynFocus * 0.55h) + max(dynFocus, 0.0h) * (effectiveIntensity * 0.65h), 0.0h);
+    #endif
 
     half subMask = saturate((half)(submergence * 4.0f)) * saturate(worldNormal.y * 0.72h + 0.28h)
                  * saturate((half)(lightDir.y * 3.0f));

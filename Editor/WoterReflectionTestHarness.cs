@@ -12,14 +12,13 @@ namespace Is.Pig.WoterShoder.Editor
     {
         public string ContactSheetPath;
         public float ProbeVsNoProbeWorldDelta;
-        public float HybridVsProbesAvatarDelta;
         public float FullMirrorWorldAndAvatarDelta;
         public float TransparentGlassOverWaterDelta;
     }
 
     /// <summary>
-    /// Verifies all three reflection pipelines (Reflection Probes, VRChat Hybrid Probes + Avatar Mirror,
-    /// and VRChat Full Planar Mirror Alone) plus semi-transparent objects reflected in and sorted over water.
+    /// Verifies both reflection pipelines (Reflection Probes and VRChat Full Planar Mirror Alone)
+    /// plus semi-transparent objects reflected in and sorted over water.
     /// </summary>
     public static class WoterReflectionTestHarness
     {
@@ -30,7 +29,6 @@ namespace Is.Pig.WoterShoder.Editor
             public RenderTexture ViewRt;
             public ReflectionProbe Probe;
             public GameObject GlassForeground;
-            public RenderTexture AvatarMirrorRt;
             public RenderTexture FullMirrorRt;
         }
 
@@ -71,7 +69,7 @@ namespace Is.Pig.WoterShoder.Editor
             CaptureSession session = PrepareCaptureSession(rig, cam, viewRt, out Texture2D noProbeBaseline);
             try
             {
-                return CaptureFourModesAndMetrics(session, noProbeBaseline, outDir, tiles);
+                return CaptureModesAndMetrics(session, noProbeBaseline, outDir, tiles);
             }
             finally
             {
@@ -105,11 +103,8 @@ namespace Is.Pig.WoterShoder.Editor
             rig.TrackAsset(bakedCube);
             RenderSettings.customReflectionTexture = bakedCube;
 
-            RenderTexture avatarRt = WoterPlanarMirrorSimulator.RenderPlanarMirrorTexture(
-                cam, 0.0f, PlanarReflectionMath.ComputeAvatarOnlyLayerMask(), transparentAvatarClear: true);
             RenderTexture fullRt = WoterPlanarMirrorSimulator.RenderPlanarMirrorTexture(
                 cam, 0.0f, PlanarReflectionMath.ComputeFullMirrorLayerMask(), transparentAvatarClear: false);
-            rig.TrackAsset(avatarRt);
             rig.TrackAsset(fullRt);
 
             return new CaptureSession
@@ -119,12 +114,11 @@ namespace Is.Pig.WoterShoder.Editor
                 ViewRt = viewRt,
                 Probe = probe,
                 GlassForeground = glassForeground,
-                AvatarMirrorRt = avatarRt,
                 FullMirrorRt = fullRt
             };
         }
 
-        private static ReflectionSuiteReport CaptureFourModesAndMetrics(
+        private static ReflectionSuiteReport CaptureModesAndMetrics(
             CaptureSession s,
             Texture2D noProbeBaseline,
             string outDir,
@@ -136,12 +130,11 @@ namespace Is.Pig.WoterShoder.Editor
             Texture2D probesFrame = WoterPlanarMirrorSimulator.CaptureCameraFrame(s.Camera, s.ViewRt);
             tiles.Add(probesFrame);
 
-            WoterVrcMirrorConfigurator.SetReflectionMode(waterMat, WoterReflectionMode.AvatarMirrorAndProbes);
-            waterMat.SetTexture("_ReflectionTex0", s.AvatarMirrorRt);
-            Texture2D hybridFrame = WoterPlanarMirrorSimulator.CaptureCameraFrame(s.Camera, s.ViewRt);
-            tiles.Add(hybridFrame);
+            s.GlassForeground.SetActive(true);
+            Texture2D probesWithGlass = WoterPlanarMirrorSimulator.CaptureCameraFrame(s.Camera, s.ViewRt);
+            tiles.Add(probesWithGlass);
+            s.GlassForeground.SetActive(false);
 
-            Texture activeCube = RenderSettings.customReflectionTexture;
             s.Probe.enabled = false;
             RenderSettings.customReflectionTexture = null;
             WoterVrcMirrorConfigurator.SetReflectionMode(waterMat, WoterReflectionMode.FullMirror);
@@ -149,13 +142,9 @@ namespace Is.Pig.WoterShoder.Editor
             Texture2D fullMirrorFrame = WoterPlanarMirrorSimulator.CaptureCameraFrame(s.Camera, s.ViewRt);
             tiles.Add(fullMirrorFrame);
 
-            s.Probe.enabled = true;
-            RenderSettings.customReflectionTexture = activeCube;
-            WoterVrcMirrorConfigurator.SetReflectionMode(waterMat, WoterReflectionMode.AvatarMirrorAndProbes);
-            waterMat.SetTexture("_ReflectionTex0", s.AvatarMirrorRt);
             s.GlassForeground.SetActive(true);
-            Texture2D transparentOverWaterFrame = WoterPlanarMirrorSimulator.CaptureCameraFrame(s.Camera, s.ViewRt);
-            tiles.Add(transparentOverWaterFrame);
+            Texture2D fullMirrorWithGlass = WoterPlanarMirrorSimulator.CaptureCameraFrame(s.Camera, s.ViewRt);
+            tiles.Add(fullMirrorWithGlass);
 
             string sheetPath = Path.Combine(outDir, "08_reflections_modes_2x2.png");
             LutDiagnosticSheetRenderer.Write2x2TileSheet(sheetPath, s.ViewRt.width, tiles);
@@ -164,9 +153,8 @@ namespace Is.Pig.WoterShoder.Editor
             {
                 ContactSheetPath = sheetPath,
                 ProbeVsNoProbeWorldDelta = WoterPlanarMirrorSimulator.ComputeMeanRgbDelta(noProbeBaseline, probesFrame),
-                HybridVsProbesAvatarDelta = WoterPlanarMirrorSimulator.ComputeMeanRgbDelta(probesFrame, hybridFrame),
                 FullMirrorWorldAndAvatarDelta = WoterPlanarMirrorSimulator.ComputeMeanRgbDelta(noProbeBaseline, fullMirrorFrame),
-                TransparentGlassOverWaterDelta = WoterPlanarMirrorSimulator.ComputeMeanRgbDelta(hybridFrame, transparentOverWaterFrame)
+                TransparentGlassOverWaterDelta = WoterPlanarMirrorSimulator.ComputeMeanRgbDelta(probesFrame, probesWithGlass)
             };
         }
 

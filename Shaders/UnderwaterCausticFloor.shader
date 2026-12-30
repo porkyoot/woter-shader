@@ -26,6 +26,10 @@ Shader "Etoile/WoterShoder/UnderwaterCausticFloor"
         _WindAngleDeg ("Dominant Wind Angle (deg)", Range(0.0, 360.0)) = 28.0
         [HideInInspector] _AnimTimeOffset ("Manual Time Offset", Float) = 0.0
 
+        [Header(Dynamic Water Displacement and Wakes)]
+        [Toggle(_WOTER_DYNAMIC_DISPLACEMENT_ON)] _EnableDynamicWaves ("Enable Dynamic Waves & Wakes", Float) = 1
+        _DynamicWaveStrength ("Dynamic Wave LUT Strength", Range(0.0, 3.0)) = 1.00
+
         [HideInInspector] _SyncWithCompanion ("Auto-Sync Companion Material", Float) = 1
         [HideInInspector] _CompanionGuidA ("Companion Asset GUID Low", Vector) = (0, 0, 0, 0)
         [HideInInspector] _CompanionGuidB ("Companion Asset GUID High", Vector) = (0, 0, 0, 0)
@@ -47,6 +51,7 @@ Shader "Etoile/WoterShoder/UnderwaterCausticFloor"
             #pragma multi_compile_fwdbase
             #pragma multi_compile_instancing
             #pragma shader_feature_local _WOTER_ANIMATION_ON
+            #pragma shader_feature_local _WOTER_DYNAMIC_DISPLACEMENT_ON
 
             #include "WoterCausticFloorPasses.cginc"
 
@@ -81,6 +86,7 @@ Shader "Etoile/WoterShoder/UnderwaterCausticFloor"
             #pragma multi_compile_fwdadd_fullshadows
             #pragma multi_compile_instancing
             #pragma shader_feature_local _WOTER_ANIMATION_ON
+            #pragma shader_feature_local _WOTER_DYNAMIC_DISPLACEMENT_ON
 
             #include "WoterCausticFloorPasses.cginc"
 

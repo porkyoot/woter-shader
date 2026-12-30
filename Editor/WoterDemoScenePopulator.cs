@@ -26,7 +26,16 @@ namespace Is.Pig.WoterShoder.Editor
             {
                 if (EditorApplication.isPlayingOrWillChangePlaymode) return;
                 GameObject existing = GameObject.Find(ShowcaseRootName);
-                if (existing == null || existing.transform.Find("IndoorPoolPavilion") != null) return;
+                if (existing == null) return;
+                Transform probeTf = existing.transform.Find(WoterVrcMirrorConfigurator.ProbeChildName);
+                ReflectionProbe probe = probeTf != null ? probeTf.GetComponent<ReflectionProbe>() : null;
+                Transform fieldTf = existing.transform.Find(WoterDynamicWaveDemoBuilder.WaveFieldObjectName);
+                WoterDynamicWaveField field = fieldTf != null ? fieldTf.GetComponent<WoterDynamicWaveField>() : null;
+                bool needsUpgrade = field == null
+                    || field.Resolution != 96
+                    || field.GetComponent<WoterAvatarWakeTracker>() == null
+                    || (probe != null && probe.size.x > 12.0f);
+                if (!needsUpgrade) return;
                 PopulateActiveScene(saveScene: true);
                 AssetDatabase.SaveAssets();
             };
@@ -89,6 +98,7 @@ namespace Is.Pig.WoterShoder.Editor
             Material pavilionStone = WoterProjectorPrefabBuilder.GetOrCreateShowcaseMaterial(
                 ShowcaseMatFolder, "WoterPavilionStone.mat", new Color(0.76f, 0.78f, 0.80f, 1.0f), saveScene);
             WoterProjectorPrefabBuilder.SpawnIndoorPoolPavilion(root.transform, pkgRoot, pavilionStone);
+            WoterDynamicWaveDemoBuilder.SpawnShowcaseWaveSystem(root.transform, WaterLevelY, saveScene);
 
             Scene active = SceneManager.GetActiveScene();
             EditorSceneManager.MarkSceneDirty(active);

@@ -83,9 +83,12 @@ namespace Is.Pig.WoterShoder.Editor
             mat.SetFloat("_EnableWind", 1.0f);
             mat.SetFloat("_WindAngleDeg", 28.0f);
             mat.SetFloat("_WaveSpeed", 1.00f);
+            mat.SetFloat("_DynamicWaveStrength", 1.00f);
             mat.SetFloat(WoterMaterialSyncService.SyncLockProp, 1.0f);
 
             WoterMaterialSyncService.SetAnimationEnabled(mat, true);
+            WoterMaterialSyncService.SetKeywordToggleEnabled(
+                mat, WoterMaterialSyncService.EnableDynamicWavesProp, WoterMaterialSyncService.DynamicWavesKeyword, true);
             SetProjectorMode(mat, WoterProjectorMode.DepthVolume);
             mat.enableInstancing = true;
         }
@@ -179,6 +182,17 @@ namespace Is.Pig.WoterShoder.Editor
                 projInst.name = "IndoorPoolPatternProjector";
                 projInst.transform.localPosition = new Vector3(0.0f, 2.25f, 10.5f);
                 projInst.transform.localScale = new Vector3(11.2f, 4.9f, 9.0f);
+            }
+
+            Transform probeTf = parent != null ? parent.Find(WoterVrcMirrorConfigurator.ProbeChildName) : null;
+            ReflectionProbe probe = probeTf != null ? probeTf.GetComponent<ReflectionProbe>() : null;
+            if (probe != null)
+            {
+                // Match IndoorPoolPavilion walls (x in [-5.2,+5.2], z in [6.3,14.5]) tightly so box projection
+                // locks 1:1 to real walls inside and fades cleanly to skybox outside on open water.
+                probeTf.localPosition = new Vector3(0.0f, 0.25f, 10.4f);
+                probe.center = new Vector3(0.0f, 1.85f, 0.0f);
+                probe.size = new Vector3(10.6f, 4.8f, 8.6f);
             }
 
             return pavilion;

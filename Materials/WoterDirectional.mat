@@ -14,6 +14,7 @@ Material:
   m_ValidKeywords:
   - _REFLECTIONMODE_PROBES
   - _WOTER_ANIMATION_ON
+  - _WOTER_DYNAMIC_DISPLACEMENT_ON
   m_InvalidKeywords:
   - _ENABLEBOXPROJECTION_ON
   - _ENABLEWIND_ON
@@ -31,6 +32,10 @@ Material:
         m_Texture: {fileID: 2800000, guid: c518d3c78be13caeaaad0ba90be8b2ac, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _MainTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _ReflectionTex0:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
@@ -46,8 +51,11 @@ Material:
     - _CrestScatterStrength: 0.26
     - _Cull: 0
     - _DstBlend: 10
+    - _DynamicVertexHeight: 0.14
+    - _DynamicWaveStrength: 1
     - _EnableAnimation: 1
     - _EnableBoxProjection: 1
+    - _EnableDynamicWaves: 1
     - _EnableWind: 1
     - _LutMaxSlope: 0.45
     - _MinAmbientFloor: 0.02

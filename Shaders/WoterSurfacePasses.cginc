@@ -4,11 +4,13 @@
 #include "WoterLighting.cginc"
 #include "WoterReflections.cginc"
 #include "WoterWaveAnimation.cginc"
+#include "WoterDynamicDisplacement.cginc"
 
 sampler2D _DistortionLUT;
 half4 _DownColor, _OutColor, _HorizonSkyColor, _ZenithSkyColor, _CrestScatterColor;
 half _OpticalDepth, _MinAmbientFloor, _EnableBoxProjection, _ReflectionIntensity, _MirrorDistortion, _EnableWind;
 half _LutMaxSlope, _RippleStrength, _CrestScatterStrength, _WaterIOR, _SunGlintIntensity, _SunRoughness, _OrbitalWarp;
+half _DynamicWaveStrength, _DynamicVertexHeight;
 float _WaveTiling, _WaveSpeed, _BasinDepth, _WindAngleDeg, _AnimTimeOffset;
 
 struct WoterBaseAppdata
@@ -27,7 +29,7 @@ struct WoterBaseV2f
     half3 worldNormal : TEXCOORD2;
     float3 worldPos : TEXCOORD3;
     UNITY_SHADOW_COORDS(4)
-    #if defined(_REFLECTIONMODE_AVATARMIRRORANDPROBES) || defined(_REFLECTIONMODE_FULLMIRROR)
+    #if defined(_REFLECTIONMODE_FULLMIRROR)
         float4 mirrorProj : TEXCOORD5;
     #endif
     UNITY_VERTEX_OUTPUT_STEREO
@@ -41,7 +43,8 @@ WoterBaseV2f WoterVertBase(WoterBaseAppdata v)
     UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
 
     o.worldPos = mul(unity_ObjectToWorld, v.vertex).xyz;
-    o.pos = UnityObjectToClipPos(v.vertex);
+    o.worldPos.y += SampleWoterDynamicVertexHeight(o.worldPos.xz, _DynamicVertexHeight);
+    o.pos = mul(UNITY_MATRIX_VP, float4(o.worldPos, 1.0f));
     o.worldNormal = (half3)UnityObjectToWorldNormal(v.normal);
 
     float timeSec = _Time.y + _AnimTimeOffset;
@@ -53,7 +56,7 @@ WoterBaseV2f WoterVertBase(WoterBaseAppdata v)
     #if defined(LIGHTMAP_ON)
         o.animUv3AndLm.zw = v.uv1 * unity_LightmapST.xy + unity_LightmapST.zw;
     #endif
-    #if defined(_REFLECTIONMODE_AVATARMIRRORANDPROBES) || defined(_REFLECTIONMODE_FULLMIRROR)
+    #if defined(_REFLECTIONMODE_FULLMIRROR)
         o.mirrorProj = ComputeNonStereoScreenPos(o.pos);
     #endif
     UNITY_TRANSFER_SHADOW(o, v.uv1);
@@ -71,6 +74,7 @@ half4 WoterFragBase(WoterBaseV2f i, fixed facing : VFACE) : SV_Target
     half2 combinedSlope;
     half waveHeight;
     SampleAnimatedSurfaceLut(_DistortionLUT, uvs, _WindAngleDeg, _EnableWind, _LutMaxSlope, _OrbitalWarp, combinedSlope, waveHeight);
+    ApplyWoterDynamicSurface(i.worldPos.xz, _DynamicWaveStrength, combinedSlope, waveHeight);
 
     bool frontFace = facing >= 0.0;
     half3 geomN = normalize(i.worldNormal) * (frontFace ? 1.0h : -1.0h);
@@ -130,7 +134,7 @@ half4 WoterFragBase(WoterBaseV2f i, fixed facing : VFACE) : SV_Target
     half3 effectiveGi = bakedGi * (hasRealtimeSun ? (0.35h + 0.60h * sunElevationFactor) : 0.75h);
     half3 litWaterBody = waterAlbedo * effectiveGi + (directLit.rgb - glintAndMieOnly.rgb);
     float4 mirrorProj = float4(0.0f, 0.0f, 0.0f, 1.0f);
-    #if defined(_REFLECTIONMODE_AVATARMIRRORANDPROBES) || defined(_REFLECTIONMODE_FULLMIRROR)
+    #if defined(_REFLECTIONMODE_FULLMIRROR)
         mirrorProj = i.mirrorProj;
     #endif
     half3 envSkyRgb = EvaluateWoterReflection(
@@ -171,7 +175,8 @@ WoterAddV2f WoterVertAdd(WoterAddAppdata v)
     UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
 
     o.worldPos = mul(unity_ObjectToWorld, v.vertex).xyz;
-    o.pos = UnityObjectToClipPos(v.vertex);
+    o.worldPos.y += SampleWoterDynamicVertexHeight(o.worldPos.xz, _DynamicVertexHeight);
+    o.pos = mul(UNITY_MATRIX_VP, float4(o.worldPos, 1.0f));
     o.worldNormal = (half3)UnityObjectToWorldNormal(v.normal);
 
     float timeSec = _Time.y + _AnimTimeOffset;
@@ -198,6 +203,7 @@ half4 WoterFragAdd(WoterAddV2f i, fixed facing : VFACE) : SV_Target
     half2 combinedSlope;
     half waveHeight;
     SampleAnimatedSurfaceLut(_DistortionLUT, uvs, _WindAngleDeg, _EnableWind, _LutMaxSlope, _OrbitalWarp, combinedSlope, waveHeight);
+    ApplyWoterDynamicSurface(i.worldPos.xz, _DynamicWaveStrength, combinedSlope, waveHeight);
 
     bool frontFace = facing >= 0.0;
     half3 geomN = normalize(i.worldNormal) * (frontFace ? 1.0h : -1.0h);

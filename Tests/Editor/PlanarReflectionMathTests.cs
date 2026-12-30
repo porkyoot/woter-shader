@@ -45,5 +45,24 @@ namespace Is.Pig.WoterShoder.Tests.Editor
             Assert.AreEqual(1.0f, clip.y, 1e-5f);
             Assert.AreEqual(-0.05f, clip.w, 1e-5f);
         }
+
+        [Test]
+        public void BoxContainmentAndProjection_ZeroOutOutsideBoxAndNeverFlipRaysBackwardsFarFromOrigin()
+        {
+            Bounds pavilionBox = new Bounds(new Vector3(0.0f, 2.0f, 10.4f), new Vector3(10.6f, 4.8f, 8.6f));
+            Vector3 probePos = new Vector3(0.0f, 0.25f, 10.4f);
+
+            // Inside pavilion -> full containment; outside pavilion or far from (0,0,0) -> exact 0.0.
+            Assert.AreEqual(1.0f, PlanarReflectionMath.EvaluateBoxContainmentWeight(new Vector3(0.0f, 0.0f, 10.4f), pavilionBox), 1e-5f);
+            Assert.AreEqual(0.0f, PlanarReflectionMath.EvaluateBoxContainmentWeight(new Vector3(-10.5f, 0.0f, 8.0f), pavilionBox), 1e-5f);
+            Assert.AreEqual(0.0f, PlanarReflectionMath.EvaluateBoxContainmentWeight(new Vector3(-35.0f, 0.0f, -25.0f), pavilionBox), 1e-5f);
+
+            // Even far outside the box, forward-clamped box projection never flips the reflection ray backwards.
+            Vector3 reflDir = new Vector3(-0.35f, 0.22f, -0.91f).normalized;
+            Vector3 projected = PlanarReflectionMath.ComputeBoxProjectedDirection(
+                new Vector3(-35.0f, 0.0f, -25.0f), reflDir, probePos, pavilionBox);
+            Assert.Greater(Vector3.Dot(projected.normalized, reflDir), 0.2f,
+                "Projected direction must remain in the forward reflection hemisphere, never inverted.");
+        }
     }
 }

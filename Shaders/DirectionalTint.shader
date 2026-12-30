@@ -10,7 +10,7 @@ Shader "Etoile/WoterShoder/DirectionalTint"
         _CrestScatterStrength ("Wave Crest Scatter", Range(0.0, 1.5)) = 0.42
 
         [Header(Reflections Probes and VRChat Planar Mirror)]
-        [KeywordEnum(Probes, AvatarMirrorAndProbes, FullMirror)] _ReflectionMode ("Reflection Mode", Float) = 0
+        [KeywordEnum(Probes, FullMirror)] _ReflectionMode ("Reflection Mode", Float) = 0
         [Toggle] _EnableBoxProjection ("Box-Projected Reflection Probes", Float) = 1
         _ReflectionIntensity ("Reflection Intensity", Range(0.0, 2.0)) = 1.00
         _MirrorDistortion ("Planar Mirror Wave Distortion", Range(0.0, 0.25)) = 0.032
@@ -34,6 +34,11 @@ Shader "Etoile/WoterShoder/DirectionalTint"
         _WindAngleDeg ("Dominant Wind Angle (deg)", Range(0.0, 360.0)) = 28.0
         _OrbitalWarp ("Stokes Orbital Harmonic Warp", Range(0.0, 2.0)) = 1.00
         [HideInInspector] _AnimTimeOffset ("Manual Time Offset", Float) = 0.0
+
+        [Header(Dynamic Water Displacement and Wakes)]
+        [Toggle(_WOTER_DYNAMIC_DISPLACEMENT_ON)] _EnableDynamicWaves ("Enable Dynamic Waves & Wakes", Float) = 1
+        _DynamicWaveStrength ("Dynamic Wave LUT Strength", Range(0.0, 3.0)) = 1.00
+        _DynamicVertexHeight ("Dynamic Vertex Crest Height (m)", Range(0.0, 0.6)) = 0.14
 
         [Header(Physical Dielectric Optics)]
         _WaterIOR ("Water Index of Refraction", Range(1.05, 2.0)) = 1.3333
@@ -78,7 +83,8 @@ Shader "Etoile/WoterShoder/DirectionalTint"
             #pragma multi_compile_fwdbase
             #pragma multi_compile_instancing
             #pragma shader_feature_local _WOTER_ANIMATION_ON
-            #pragma shader_feature_local _REFLECTIONMODE_PROBES _REFLECTIONMODE_AVATARMIRRORANDPROBES _REFLECTIONMODE_FULLMIRROR
+            #pragma shader_feature_local _WOTER_DYNAMIC_DISPLACEMENT_ON
+            #pragma shader_feature_local _REFLECTIONMODE_PROBES _REFLECTIONMODE_FULLMIRROR
 
             #include "WoterSurfacePasses.cginc"
 
@@ -116,6 +122,7 @@ Shader "Etoile/WoterShoder/DirectionalTint"
             #pragma multi_compile_fwdadd
             #pragma multi_compile_instancing
             #pragma shader_feature_local _WOTER_ANIMATION_ON
+            #pragma shader_feature_local _WOTER_DYNAMIC_DISPLACEMENT_ON
 
             #include "WoterSurfacePasses.cginc"
 

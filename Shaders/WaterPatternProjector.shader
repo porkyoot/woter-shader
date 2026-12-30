@@ -29,6 +29,10 @@ Shader "Etoile/WoterShoder/WaterPatternProjector"
         _WaveSpeed ("Wave Animation Speed", Range(0.0, 4.0)) = 1.00
         [HideInInspector] _AnimTimeOffset ("Manual Time Offset", Float) = 0.0
 
+        [Header(Dynamic Water Displacement and Wakes)]
+        [Toggle(_WOTER_DYNAMIC_DISPLACEMENT_ON)] _EnableDynamicWaves ("Enable Dynamic Waves & Wakes", Float) = 1
+        _DynamicWaveStrength ("Dynamic Wave LUT Strength", Range(0.0, 3.0)) = 1.00
+
         [Header(Pipeline State)]
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull Mode (Front for Depth Volume)", Float) = 1
         [Enum(UnityEngine.Rendering.CompareFunction)] _ZTest ("ZTest (Always for Depth Volume)", Float) = 8
@@ -65,6 +69,7 @@ Shader "Etoile/WoterShoder/WaterPatternProjector"
             #pragma multi_compile_fwdbase
             #pragma multi_compile_instancing
             #pragma shader_feature_local _WOTER_ANIMATION_ON
+            #pragma shader_feature_local _WOTER_DYNAMIC_DISPLACEMENT_ON
             #pragma shader_feature_local _PROJECTORMODE_DEPTHVOLUME _PROJECTORMODE_SURFACEOVERLAY
 
             #include "WoterCausticProjectorPasses.cginc"

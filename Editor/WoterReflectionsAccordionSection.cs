@@ -4,32 +4,26 @@ using UnityEngine;
 namespace Is.Pig.WoterShoder.Editor
 {
     /// <summary>
-    /// Single-responsibility Inspector accordion for WoterShoder's three reflection modes:
-    /// 1) Reflection Probes (Box-Projected + Blended), 2) VRChat Hybrid (Probes + Avatar Mirror),
-    /// and 3) VRChat Full Planar Mirror Alone.
+    /// Single-responsibility Inspector accordion for WoterShoder's two reflection modes:
+    /// 1) Reflection Probes (Box-Projected + Skybox fallback, fastest), and
+    /// 2) VRChat Full Planar Mirror Alone (exact world + avatar reflection, 0 cubemap taps).
     /// </summary>
     public static class WoterReflectionsAccordionSection
     {
         private static readonly string[] ModeLabels =
         {
             "Reflection Probes (Fastest - 0 Mirror Draw Calls)",
-            "VRChat Hybrid: Reflection Probes + Avatar Mirror",
             "VRChat Full Planar Mirror Alone (0 Cubemap Taps)"
         };
 
         public static string DescribeActiveMode(WoterReflectionMode mode)
         {
-            if (mode == WoterReflectionMode.AvatarMirrorAndProbes)
-            {
-                return "Hybrid Mode: World & sky sample Box-Projected Reflection Probes; VRChat Mirror clears to RGBA(0,0,0,0) and renders only Avatar layers (transparent hair/glasses halo-free).";
-            }
-
             if (mode == WoterReflectionMode.FullMirror)
             {
-                return "Full Mirror Mode: Skips all cubemap fetches and reflects World, Transparent FX, and Avatars solely via VRChat's stereo planar mirror (_ReflectionTex0/_ReflectionTex1).";
+                return "Full Mirror Mode: Skips all cubemap fetches and reflects World, Transparent FX, and Avatars 1:1 via VRChat's stereo planar mirror (_ReflectionTex0/_ReflectionTex1).";
             }
 
-            return "Probes Mode: Maximum FPS for PC & Quest. Samples Box-Projected Reflection Probes with UNITY_BRANCH probe blending and horizon trough guard.";
+            return "Probes Mode: Maximum FPS for low-end PC & Quest. Samples Box-Projected Reflection Probes inside their room bounds and blends cleanly to the skybox outside.";
         }
 
         public static bool Draw(MaterialEditor editor, MaterialProperty[] props, string shaderTag)
@@ -56,7 +50,7 @@ namespace Is.Pig.WoterShoder.Editor
         {
             WoterReflectionMode current = WoterVrcMirrorConfigurator.GetReflectionMode(activeMat);
             int nextIndex = EditorGUILayout.Popup("Reflection Pipeline", (int)current, ModeLabels);
-            WoterReflectionMode next = (WoterReflectionMode)Mathf.Clamp(nextIndex, 0, 2);
+            WoterReflectionMode next = (WoterReflectionMode)Mathf.Clamp(nextIndex, 0, 1);
 
             EditorGUILayout.HelpBox(DescribeActiveMode(next), MessageType.Info);
             if (next == current) return false;
@@ -76,17 +70,8 @@ namespace Is.Pig.WoterShoder.Editor
             WoterReflectionMode mode)
         {
             DrawPropIfFound(editor, props, "_ReflectionIntensity");
-
-            if (mode != WoterReflectionMode.FullMirror)
-            {
-                DrawPropIfFound(editor, props, "_EnableBoxProjection");
-            }
-
-            if (mode != WoterReflectionMode.Probes)
-            {
-                DrawPropIfFound(editor, props, "_MirrorDistortion");
-            }
-
+            if (mode == WoterReflectionMode.Probes) DrawPropIfFound(editor, props, "_EnableBoxProjection");
+            else DrawPropIfFound(editor, props, "_MirrorDistortion");
             DrawPropIfFound(editor, props, "_HorizonSkyColor");
             DrawPropIfFound(editor, props, "_ZenithSkyColor");
             DrawPropIfFound(editor, props, "_MinAmbientFloor");
@@ -98,14 +83,8 @@ namespace Is.Pig.WoterShoder.Editor
             bool hasVrcSdk = WoterVrcMirrorConfigurator.ResolveVrcMirrorComponentType() != null;
 
             string btnLabel = "Align Scene Water Quad & Probe (Install VRCSDK3 for Live Mirror)";
-            if (mode == WoterReflectionMode.Probes)
-            {
-                btnLabel = "Configure Scene Reflection Probe for Water";
-            }
-            else if (hasVrcSdk)
-            {
-                btnLabel = "Configure Scene Water & VRChat Mirror for Active Mode";
-            }
+            if (mode == WoterReflectionMode.Probes) btnLabel = "Configure Scene Reflection Probe for Water";
+            else if (hasVrcSdk) btnLabel = "Configure Scene Water & VRChat Mirror for Full Mirror Mode";
 
             EditorGUILayout.Space(2.0f);
             if (GUILayout.Button(btnLabel))

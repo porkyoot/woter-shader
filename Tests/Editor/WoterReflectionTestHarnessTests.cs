@@ -7,7 +7,7 @@ namespace Is.Pig.WoterShoder.Tests.Editor
     public sealed class WoterReflectionTestHarnessTests
     {
         [Test]
-        public void RunReflectionSuite_VerifiesProbesHybridAvatarFullMirrorAndTransparentSorting()
+        public void RunReflectionSuite_VerifiesProbesFullMirrorAndTransparentSorting()
         {
             WoterPlanarMirrorSimulator.WithTempDirectory("woter-refl-nunit-", tempDir =>
             {
@@ -15,18 +15,9 @@ namespace Is.Pig.WoterShoder.Tests.Editor
                 Assert.IsTrue(File.Exists(report.ContactSheetPath));
                 Assert.IsTrue(File.Exists(Path.Combine(tempDir, "reflection_report.json")));
 
-                float[] modeDeltas =
-                {
-                    report.ProbeVsNoProbeWorldDelta,
-                    report.HybridVsProbesAvatarDelta,
-                    report.FullMirrorWorldAndAvatarDelta,
-                    report.TransparentGlassOverWaterDelta
-                };
-                float[] minExpected = { 0.003f, 0.003f, 0.006f, 0.008f };
-                for (int i = 0; i < modeDeltas.Length; i++)
-                {
-                    Assert.Greater(modeDeltas[i], minExpected[i], $"Reflection verification metric #{i} fell below threshold.");
-                }
+                Assert.Greater(report.ProbeVsNoProbeWorldDelta, 0.003f, "Probes mode must reflect probe environment.");
+                Assert.Greater(report.FullMirrorWorldAndAvatarDelta, 0.006f, "FullMirror mode must reflect world & avatar.");
+                Assert.Greater(report.TransparentGlassOverWaterDelta, 0.008f, "Transparent glass must sort cleanly over water.");
             });
         }
     }

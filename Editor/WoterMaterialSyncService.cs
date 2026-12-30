@@ -5,88 +5,65 @@ namespace Is.Pig.WoterShoder.Editor
 {
     /// <summary>
     /// Manages the default-locked synchronization of shared physical LUT, Wind, Tiling, Depth,
-    /// Ripple, IOR, and Optional Animation (_WOTER_ANIMATION_ON) properties between linked Surface
-    /// and Underwater Caustic materials.
+    /// Ripple, IOR, Optional Animation (_WOTER_ANIMATION_ON), and Dynamic Waves (_WOTER_DYNAMIC_DISPLACEMENT_ON)
+    /// between linked Surface, Underwater Caustic Floor, and Indoor Pool Pattern Projector materials.
     /// </summary>
     public static class WoterMaterialSyncService
     {
         public const string SyncLockProp = "_SyncWithCompanion";
         public const string EnableAnimationProp = "_EnableAnimation";
         public const string AnimationKeyword = "_WOTER_ANIMATION_ON";
+        public const string EnableDynamicWavesProp = "_EnableDynamicWaves";
+        public const string DynamicWavesKeyword = "_WOTER_DYNAMIC_DISPLACEMENT_ON";
         public const string LutTextureProp = "_DistortionLUT";
-
-        private static readonly string[] SharedFloatProperties =
-        {
-            "_LutMaxSlope",
-            "_WaveTiling",
-            "_RippleStrength",
-            "_EnableWind",
-            "_WindAngleDeg",
-            "_BasinDepth",
-            "_WaterIOR",
-            "_WaveSpeed"
-        };
 
         public static bool IsSyncLocked(Material material)
         {
             if (material == null) return false;
-            if (!material.HasProperty(SyncLockProp)) return true;
-            return material.GetFloat(SyncLockProp) >= 0.5f;
+            return !material.HasProperty(SyncLockProp) || material.GetFloat(SyncLockProp) >= 0.5f;
         }
 
         public static void SetSyncLocked(Material material, bool locked)
         {
             if (material == null) return;
             Undo.RecordObject(material, "Toggle Woter Companion Sync Lock");
-            if (material.HasProperty(SyncLockProp))
-            {
-                material.SetFloat(SyncLockProp, locked ? 1.0f : 0.0f);
-            }
-
+            if (material.HasProperty(SyncLockProp)) material.SetFloat(SyncLockProp, locked ? 1.0f : 0.0f);
             EditorUtility.SetDirty(material);
 
             Material companion = WoterCompanionMaterialLocator.ResolveCompanion(material);
             if (companion == null) return;
 
             Undo.RecordObject(companion, "Toggle Woter Companion Sync Lock");
-            if (companion.HasProperty(SyncLockProp))
-            {
-                companion.SetFloat(SyncLockProp, locked ? 1.0f : 0.0f);
-            }
-
+            if (companion.HasProperty(SyncLockProp)) companion.SetFloat(SyncLockProp, locked ? 1.0f : 0.0f);
             EditorUtility.SetDirty(companion);
-            if (locked)
-            {
-                SyncSharedSettings(material, companion);
-            }
+            if (locked) SyncSharedSettings(material, companion);
+        }
+
+        public static bool IsKeywordToggleEnabled(Material material, string propName, string keyword)
+        {
+            if (material == null) return false;
+            if (material.IsKeywordEnabled(keyword)) return true;
+            return material.HasProperty(propName) && material.GetFloat(propName) >= 0.5f;
+        }
+
+        public static void SetKeywordToggleEnabled(Material material, string propName, string keyword, bool enabled)
+        {
+            if (material == null) return;
+            Undo.RecordObject(material, "Toggle Woter Shader Feature");
+            if (material.HasProperty(propName)) material.SetFloat(propName, enabled ? 1.0f : 0.0f);
+            if (enabled) material.EnableKeyword(keyword);
+            else material.DisableKeyword(keyword);
+            EditorUtility.SetDirty(material);
         }
 
         public static bool IsAnimationEnabled(Material material)
         {
-            if (material == null) return false;
-            if (material.IsKeywordEnabled(AnimationKeyword)) return true;
-            return material.HasProperty(EnableAnimationProp) && material.GetFloat(EnableAnimationProp) >= 0.5f;
+            return IsKeywordToggleEnabled(material, EnableAnimationProp, AnimationKeyword);
         }
 
         public static void SetAnimationEnabled(Material material, bool enabled)
         {
-            if (material == null) return;
-            Undo.RecordObject(material, "Toggle Woter Wave Animation");
-            if (material.HasProperty(EnableAnimationProp))
-            {
-                material.SetFloat(EnableAnimationProp, enabled ? 1.0f : 0.0f);
-            }
-
-            if (enabled)
-            {
-                material.EnableKeyword(AnimationKeyword);
-            }
-            else
-            {
-                material.DisableKeyword(AnimationKeyword);
-            }
-
-            EditorUtility.SetDirty(material);
+            SetKeywordToggleEnabled(material, EnableAnimationProp, AnimationKeyword, enabled);
         }
 
         public static void SyncSharedSettings(Material source, Material target)
@@ -94,29 +71,43 @@ namespace Is.Pig.WoterShoder.Editor
             if (source == null || target == null || source == target) return;
             Undo.RecordObject(target, "Sync Woter Shared LUT and Wind Settings");
 
-            if (source.HasProperty(LutTextureProp) && target.HasProperty(LutTextureProp))
+            if (WoterMaterialSyncRules.BothHave(source, target, LutTextureProp))
             {
                 target.SetTexture(LutTextureProp, source.GetTexture(LutTextureProp));
             }
 
-            for (int i = 0; i < SharedFloatProperties.Length; i++)
+            string[] floats = WoterMaterialSyncRules.SharedFloatProperties;
+            for (int i = 0; i < floats.Length; i++)
             {
-                string prop = SharedFloatProperties[i];
-                if (source.HasProperty(prop) && target.HasProperty(prop))
+                if (WoterMaterialSyncRules.BothHave(source, target, floats[i]))
                 {
-                    target.SetFloat(prop, source.GetFloat(prop));
+                    target.SetFloat(floats[i], source.GetFloat(floats[i]));
                 }
             }
 
-            SetAnimationEnabled(target, IsAnimationEnabled(source));
+            WoterMaterialSyncRules.KeywordToggleSpec[] toggles = WoterMaterialSyncRules.SharedKeywordToggles;
+            for (int i = 0; i < toggles.Length; i++)
+            {
+                WoterMaterialSyncRules.KeywordToggleSpec toggle = toggles[i];
+                if (!WoterMaterialSyncRules.BothHave(source, target, toggle.Prop)) continue;
+                SetKeywordToggleEnabled(
+                    target, toggle.Prop, toggle.Keyword, IsKeywordToggleEnabled(source, toggle.Prop, toggle.Keyword));
+            }
+
             EditorUtility.SetDirty(target);
         }
 
         public static bool AreSharedSettingsSynced(Material first, Material second)
         {
             if (first == null || second == null) return false;
-            if (IsAnimationEnabled(first) != IsAnimationEnabled(second)) return false;
-            return HasSameLutTexture(first, second) && HaveSameSharedFloats(first, second);
+            if (WoterMaterialSyncRules.BothHave(first, second, LutTextureProp)
+                && first.GetTexture(LutTextureProp) != second.GetTexture(LutTextureProp))
+            {
+                return false;
+            }
+
+            return WoterMaterialSyncRules.AreKeywordTogglesEqual(first, second)
+                && WoterMaterialSyncRules.AreSharedFloatsEqual(first, second);
         }
 
         public static bool PropagateIfLocked(Material editedMaterial)
@@ -125,58 +116,30 @@ namespace Is.Pig.WoterShoder.Editor
 
             if (WoterCompanionMaterialLocator.IsSurfaceWaterMaterial(editedMaterial))
             {
-                System.Collections.Generic.List<Material> dependents =
-                    WoterCompanionMaterialLocator.ResolveAllDependentMaterials(editedMaterial);
-                bool anySynced = false;
-                for (int i = 0; i < dependents.Count; i++)
-                {
-                    if (IsSyncLocked(dependents[i]))
-                    {
-                        SyncSharedSettings(editedMaterial, dependents[i]);
-                        anySynced = true;
-                    }
-                }
-
-                return anySynced;
+                return SyncAllLockedDependents(editedMaterial, null);
             }
 
             Material surface = WoterCompanionMaterialLocator.ResolveCompanion(editedMaterial);
             if (surface == null || surface == editedMaterial) return false;
             SyncSharedSettings(editedMaterial, surface);
-            PropagateSurfaceToOtherDependents(surface, editedMaterial);
+            if (IsSyncLocked(surface)) SyncAllLockedDependents(surface, editedMaterial);
             return true;
         }
 
-        private static void PropagateSurfaceToOtherDependents(Material surface, Material origin)
+        private static bool SyncAllLockedDependents(Material surface, Material skip)
         {
-            if (!IsSyncLocked(surface)) return;
             System.Collections.Generic.List<Material> dependents =
                 WoterCompanionMaterialLocator.ResolveAllDependentMaterials(surface);
+            bool anySynced = false;
             for (int i = 0; i < dependents.Count; i++)
             {
-                if (dependents[i] != origin && IsSyncLocked(dependents[i]))
-                {
-                    SyncSharedSettings(surface, dependents[i]);
-                }
-            }
-        }
-
-        private static bool HasSameLutTexture(Material first, Material second)
-        {
-            if (!first.HasProperty(LutTextureProp) || !second.HasProperty(LutTextureProp)) return true;
-            return first.GetTexture(LutTextureProp) == second.GetTexture(LutTextureProp);
-        }
-
-        private static bool HaveSameSharedFloats(Material first, Material second)
-        {
-            for (int i = 0; i < SharedFloatProperties.Length; i++)
-            {
-                string prop = SharedFloatProperties[i];
-                if (!first.HasProperty(prop) || !second.HasProperty(prop)) continue;
-                if (Mathf.Abs(first.GetFloat(prop) - second.GetFloat(prop)) > 1e-4f) return false;
+                Material dep = dependents[i];
+                if (dep == skip || !IsSyncLocked(dep)) continue;
+                SyncSharedSettings(surface, dep);
+                anySynced = true;
             }
 
-            return true;
+            return anySynced;
         }
     }
 }

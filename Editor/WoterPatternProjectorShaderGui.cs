@@ -44,6 +44,11 @@ namespace Is.Pig.WoterShoder.Editor
                 "Wave Animation (Optional)",
                 "_EnableAnimation",
                 "_WaveSpeed"),
+            WoterFeatureSectionSpec.OptionalToggle(
+                "dynamic_waves",
+                "Dynamic Waves & Wakes (Optional)",
+                "_EnableDynamicWaves",
+                "_DynamicWaveStrength"),
             WoterFeatureSectionSpec.Pipeline(
                 "Rendering Pipeline & Instancing",
                 "_Cull",

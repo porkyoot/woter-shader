@@ -111,8 +111,11 @@ namespace Is.Pig.WoterShoder.Editor
             mat.SetFloat("_WaterSurfaceY", -0.15f);
             mat.SetFloat("_CausticIntensity", 0.92f);
             mat.SetFloat("_ChromaticDispersion", 0.0018f);
+            mat.SetFloat("_DynamicWaveStrength", 1.00f);
             mat.SetFloat(WoterMaterialSyncService.SyncLockProp, 1.0f);
             WoterMaterialSyncService.SetAnimationEnabled(mat, true);
+            WoterMaterialSyncService.SetKeywordToggleEnabled(
+                mat, WoterMaterialSyncService.EnableDynamicWavesProp, WoterMaterialSyncService.DynamicWavesKeyword, true);
             mat.enableInstancing = true;
             EditorUtility.SetDirty(mat);
             return mat;
@@ -138,7 +141,7 @@ namespace Is.Pig.WoterShoder.Editor
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
                 renderer.receiveShadows = true;
                 renderer.lightProbeUsage = LightProbeUsage.BlendProbes;
-                renderer.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
+                renderer.reflectionProbeUsage = ReflectionProbeUsage.BlendProbesAndSkybox;
 
                 GameObject saved = PrefabUtility.SaveAsPrefabAsset(tempPlane, prefabAssetPath, out bool success);
                 if (!success || saved == null)
@@ -177,9 +180,13 @@ namespace Is.Pig.WoterShoder.Editor
             mat.SetFloat("_EnableBoxProjection", 1.0f);
             mat.SetFloat("_ReflectionIntensity", 1.0f);
             mat.SetFloat("_MirrorDistortion", 0.032f);
+            mat.SetFloat("_DynamicWaveStrength", 1.00f);
+            mat.SetFloat("_DynamicVertexHeight", 0.14f);
             mat.SetFloat("_Cull", 0.0f);
             mat.SetFloat(WoterMaterialSyncService.SyncLockProp, 1.0f);
             WoterMaterialSyncService.SetAnimationEnabled(mat, true);
+            WoterMaterialSyncService.SetKeywordToggleEnabled(
+                mat, WoterMaterialSyncService.EnableDynamicWavesProp, WoterMaterialSyncService.DynamicWavesKeyword, true);
             WoterVrcMirrorConfigurator.SetReflectionMode(mat, WoterReflectionMode.Probes);
             mat.enableInstancing = true;
         }

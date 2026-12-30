@@ -4,6 +4,7 @@
 #include "UnityCG.cginc"
 #include "Lighting.cginc"
 #include "WoterWaveAnimation.cginc"
+#include "WoterDynamicDisplacement.cginc"
 
 // =============================================================================
 // WoterShoder Indoor Pool Wall & Ceiling Caustic Pattern Projector
@@ -18,7 +19,7 @@ sampler2D _DistortionLUT;
 half4 _CausticColor;
 half _CausticIntensity, _ChromaticDispersion, _HeightAttenuation, _EdgeSoftness;
 half _NormalCutoff, _IndoorBounceStrength, _SunInfluence;
-half _LutMaxSlope, _LutMaxCaustic, _RippleStrength, _EnableWind;
+half _LutMaxSlope, _LutMaxCaustic, _RippleStrength, _EnableWind, _DynamicWaveStrength;
 float _WaterSurfaceY, _WaveTiling, _WaveSpeed, _BasinDepth, _WindAngleDeg, _AnimTimeOffset;
 
 struct WoterProjectorAppdata
@@ -196,7 +197,14 @@ half4 WoterProjectorFrag(WoterProjectorV2f i) : SV_Target
 
     float2 sunHoriz = normalize(activeLightDir.xz + float2(1e-4f, 1e-4f));
     half effectiveIntensity = _CausticIntensity * clamp(_RippleStrength, 0.0h, 1.5h);
+    half dynCausticMod = ApplyWoterDynamicCaustics(
+        waterPlaneXz, _DynamicWaveStrength, (half)min(heightAboveWater * 0.30f, 0.75f), waterPlaneXz);
     half3 caustics = SampleReflectedWallCaustics(waterPlaneXz, heightAboveWater, sunHoriz, effectiveIntensity);
+
+    #if defined(_WOTER_DYNAMIC_DISPLACEMENT_ON)
+        half dynBoost = max(dynCausticMod, -0.30h);
+        caustics = max(caustics * (1.0h + dynBoost * 0.50h) + max(dynBoost, 0.0h) * (effectiveIntensity * 0.45h), 0.0h);
+    #endif
 
     return half4(caustics * lightTint * totalMask, 0.0h);
 }

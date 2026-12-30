@@ -25,7 +25,7 @@ namespace Is.Pig.WoterShoder.Tests.Editor
             Assert.AreEqual(ShadowCastingMode.Off, mr.shadowCastingMode);
             Assert.IsTrue(mr.receiveShadows);
             Assert.AreEqual(LightProbeUsage.BlendProbes, mr.lightProbeUsage);
-            Assert.AreEqual(ReflectionProbeUsage.BlendProbes, mr.reflectionProbeUsage);
+            Assert.AreEqual(ReflectionProbeUsage.BlendProbesAndSkybox, mr.reflectionProbeUsage);
 
             Material mat = mr.sharedMaterial;
             Assert.IsNotNull(mat);

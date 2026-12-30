@@ -39,6 +39,12 @@ namespace Is.Pig.WoterShoder.Editor
                 "_EnableAnimation",
                 "_WaveSpeed",
                 "_OrbitalWarp"),
+            WoterFeatureSectionSpec.OptionalToggle(
+                "dynamic_waves",
+                "Dynamic Waves & Wakes (Optional)",
+                "_EnableDynamicWaves",
+                "_DynamicWaveStrength",
+                "_DynamicVertexHeight"),
             WoterFeatureSectionSpec.Standard(
                 "dielectric_optics",
                 "Dielectric Fresnel & Solar Glint",

@@ -7,13 +7,12 @@ namespace Is.Pig.WoterShoder.Editor
 {
     /// <summary>
     /// Configures water surface materials, scene water meshes, Box-Projected Reflection Probes,
-    /// and VRChat's VRCMirrorReflection component across Probes, Hybrid Avatar+Probes, and Full Mirror modes.
+    /// and VRChat's VRCMirrorReflection component across Probes (fastest) and FullMirror modes.
     /// </summary>
     public static class WoterVrcMirrorConfigurator
     {
         public const string ReflectionModeProp = "_ReflectionMode";
         public const string ProbesKeyword = "_REFLECTIONMODE_PROBES";
-        public const string AvatarHybridKeyword = "_REFLECTIONMODE_AVATARMIRRORANDPROBES";
         public const string FullMirrorKeyword = "_REFLECTIONMODE_FULLMIRROR";
         public const string ProbeChildName = "WoterReflectionProbe";
 
@@ -21,10 +20,10 @@ namespace Is.Pig.WoterShoder.Editor
         {
             if (material == null) return WoterReflectionMode.Probes;
             if (material.IsKeywordEnabled(FullMirrorKeyword)) return WoterReflectionMode.FullMirror;
-            if (material.IsKeywordEnabled(AvatarHybridKeyword)) return WoterReflectionMode.AvatarMirrorAndProbes;
             if (!material.HasProperty(ReflectionModeProp)) return WoterReflectionMode.Probes;
-            int raw = Mathf.Clamp(Mathf.RoundToInt(material.GetFloat(ReflectionModeProp)), 0, 2);
-            return (WoterReflectionMode)raw;
+            return material.GetFloat(ReflectionModeProp) >= 0.5f
+                ? WoterReflectionMode.FullMirror
+                : WoterReflectionMode.Probes;
         }
 
         public static void SetReflectionMode(Material material, WoterReflectionMode mode)
@@ -37,13 +36,9 @@ namespace Is.Pig.WoterShoder.Editor
             }
 
             material.DisableKeyword(ProbesKeyword);
-            material.DisableKeyword(AvatarHybridKeyword);
             material.DisableKeyword(FullMirrorKeyword);
-
-            if (mode == WoterReflectionMode.AvatarMirrorAndProbes) material.EnableKeyword(AvatarHybridKeyword);
-            else if (mode == WoterReflectionMode.FullMirror) material.EnableKeyword(FullMirrorKeyword);
-            else material.EnableKeyword(ProbesKeyword);
-
+            material.DisableKeyword("_REFLECTIONMODE_AVATARMIRRORANDPROBES");
+            material.EnableKeyword(mode == WoterReflectionMode.FullMirror ? FullMirrorKeyword : ProbesKeyword);
             EditorUtility.SetDirty(material);
         }
 
@@ -75,6 +70,8 @@ namespace Is.Pig.WoterShoder.Editor
             if (waterObject == null) return;
             Undo.RecordObject(waterObject, "Configure Woter Water Layer");
             waterObject.layer = PlanarReflectionMath.WaterLayer;
+            Renderer r = waterObject.GetComponent<Renderer>();
+            if (r != null) r.reflectionProbeUsage = ReflectionProbeUsage.BlendProbesAndSkybox;
 
             if (mode == WoterReflectionMode.Probes)
             {
@@ -86,15 +83,7 @@ namespace Is.Pig.WoterShoder.Editor
             }
 
             ConvertPlaneToHorizontalMirrorQuad(waterObject);
-            if (mode == WoterReflectionMode.AvatarMirrorAndProbes)
-            {
-                EnsureBoxProjectedProbe(waterObject);
-                TryConfigureVrcMirrorComponent(waterObject, waterMaterial, avatarOnly: true);
-            }
-            else
-            {
-                TryConfigureVrcMirrorComponent(waterObject, waterMaterial, avatarOnly: false);
-            }
+            TryConfigureVrcMirrorComponent(waterObject, waterMaterial);
         }
 
         public static bool ConvertPlaneToHorizontalMirrorQuad(GameObject waterObject)
@@ -139,8 +128,6 @@ namespace Is.Pig.WoterShoder.Editor
                 if (parent != null) probeGo.transform.SetParent(parent, worldPositionStays: true);
             }
 
-            // Anchor probe low near the reflecting water surface (+0.35m) with tight architectural box bounds
-            // to eliminate vertical and horizontal box-projection parallax offset on shoreline walls and arches.
             probeGo.transform.position = new Vector3(b.center.x, b.center.y + 0.35f, b.center.z);
             ReflectionProbe probe = probeGo.GetComponent<ReflectionProbe>();
             if (probe == null) probe = Undo.AddComponent<ReflectionProbe>(probeGo);
@@ -166,7 +153,7 @@ namespace Is.Pig.WoterShoder.Editor
             return sdk3 != null ? sdk3 : Type.GetType("VRC.SDKBase.VRC_MirrorReflection, VRCSDKBase");
         }
 
-        private static bool TryConfigureVrcMirrorComponent(GameObject waterObject, Material waterMaterial, bool avatarOnly)
+        private static bool TryConfigureVrcMirrorComponent(GameObject waterObject, Material waterMaterial)
         {
             Type mirrorType = ResolveVrcMirrorComponentType();
             if (mirrorType == null) return false;
@@ -174,54 +161,26 @@ namespace Is.Pig.WoterShoder.Editor
             Component comp = waterObject.GetComponent(mirrorType);
             if (comp == null) comp = Undo.AddComponent(waterObject, mirrorType);
 
-            SerializedObject so = new SerializedObject(comp);
-            SerializedProperty disableLights = so.FindProperty("m_DisablePixelLights");
-            if (disableLights != null) disableLights.boolValue = true;
-            SerializedProperty turnOffOcc = so.FindProperty("TurnOffMirrorOcclusion");
-            if (turnOffOcc != null) turnOffOcc.boolValue = false;
-
-            SerializedProperty layers = so.FindProperty("m_ReflectLayers");
-            if (layers != null)
-            {
-                layers.intValue = avatarOnly
-                    ? PlanarReflectionMath.ComputeAvatarOnlyLayerMask()
-                    : PlanarReflectionMath.ComputeFullMirrorLayerMask();
-            }
-
-            SerializedProperty customShader = so.FindProperty("customShader");
-            if (customShader != null && waterMaterial != null)
-            {
-                customShader.objectReferenceValue = waterMaterial.shader;
-            }
-
-            ConfigureClearFlags(so, avatarOnly);
-            so.ApplyModifiedProperties();
+            ApplyMirrorSerializedDefaults(new SerializedObject(comp), waterMaterial);
+            Renderer r = waterObject.GetComponent<Renderer>();
+            if (r != null && waterMaterial != null) r.sharedMaterial = waterMaterial;
             EditorUtility.SetDirty(comp);
             return true;
         }
 
-        private static void ConfigureClearFlags(SerializedObject so, bool transparentClear)
+        private static void ApplyMirrorSerializedDefaults(SerializedObject so, Material waterMaterial)
         {
-            SerializedProperty clearColor = so.FindProperty("customClearColor");
-            if (clearColor != null) clearColor.colorValue = Color.clear;
-
+            SerializedProperty disableLights = so.FindProperty("m_DisablePixelLights");
+            if (disableLights != null) disableLights.boolValue = true;
+            SerializedProperty turnOffOcc = so.FindProperty("TurnOffMirrorOcclusion");
+            if (turnOffOcc != null) turnOffOcc.boolValue = false;
+            SerializedProperty layers = so.FindProperty("m_ReflectLayers");
+            if (layers != null) layers.intValue = PlanarReflectionMath.ComputeFullMirrorLayerMask();
+            SerializedProperty customShader = so.FindProperty("customShader");
+            if (customShader != null && waterMaterial != null) customShader.objectReferenceValue = waterMaterial.shader;
             SerializedProperty clearFlags = so.FindProperty("cameraClearFlags");
-            if (clearFlags == null || clearFlags.propertyType != SerializedPropertyType.Enum) return;
-            if (!transparentClear)
-            {
-                clearFlags.enumValueIndex = 0;
-                return;
-            }
-
-            string[] names = clearFlags.enumNames;
-            for (int i = 0; i < names.Length; i++)
-            {
-                if (names[i].IndexOf("Color", StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    clearFlags.enumValueIndex = i;
-                    return;
-                }
-            }
+            if (clearFlags != null && clearFlags.propertyType == SerializedPropertyType.Enum) clearFlags.enumValueIndex = 0;
+            so.ApplyModifiedProperties();
         }
     }
 }
