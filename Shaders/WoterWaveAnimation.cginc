@@ -58,8 +58,22 @@ inline half2 WoterWaveSlopeToWorld(half2 lutSlope, half2 dirCosSin)
         lutSlope.x * dirCosSin.y + lutSlope.y * dirCosSin.x);
 }
 
-inline void ComputeWoterOctaveDirectors(float windAngleDeg, out float2 d1, out float2 d2, out float2 d3)
+inline void ComputeWoterOctaveDirectors(
+    float windAngleDeg,
+    half enableWind,
+    out float2 d1,
+    out float2 d2,
+    out float2 d3)
 {
+    if (enableWind <= 0.5h)
+    {
+        // Zero-momentum 120-degree triad (d1 + d2 + d3 == 0): isotropic standing/bobbing waves with no wind drift.
+        d1 = float2(1.0f, 0.0f);
+        d2 = float2(-0.5f, 0.8660254f);
+        d3 = float2(-0.5f, -0.8660254f);
+        return;
+    }
+
     float rad = windAngleDeg * (WOTER_ANIM_PI / 180.0f);
     d1 = float2(cos(rad), sin(rad));
     // +31 deg and -39 deg spread angles create realistic multi-directional intersecting wave pockets
@@ -77,30 +91,35 @@ inline WoterAnimatedUvs ComputeAnimatedSurfaceUvs(
     float timeSec,
     float waveSpeed,
     float basinDepth,
-    float windAngleDeg)
+    float windAngleDeg,
+    half enableWind)
 {
     WoterAnimatedUvs o;
+    bool hasWind = enableWind > 0.5h;
     #if defined(_WOTER_ANIMATION_ON)
         float2 d1, d2, d3;
-        ComputeWoterOctaveDirectors(windAngleDeg, d1, d2, d3);
+        ComputeWoterOctaveDirectors(windAngleDeg, enableWind, d1, d2, d3);
+
+        float scale2 = hasWind ? 2.37f : 1.13f;
+        float scale3 = hasWind ? 4.73f : 2.29f;
 
         float r1 = WoterDispersiveUvRate(waveTiling, basinDepth, waveSpeed);
-        float r2 = WoterDispersiveUvRate(waveTiling * 2.37f, basinDepth, waveSpeed);
-        float r3 = WoterDispersiveUvRate(waveTiling * 4.73f, basinDepth, waveSpeed);
+        float r2 = WoterDispersiveUvRate(waveTiling * scale2, basinDepth, waveSpeed);
+        float r3 = WoterDispersiveUvRate(waveTiling * scale3, basinDepth, waveSpeed);
 
         float2 uv1 = WoterWorldToWaveFrame(worldXz * waveTiling, d1);
         uv1.x -= frac(r1 * timeSec);
 
-        float2 uv2 = WoterWorldToWaveFrame(worldXz * (waveTiling * 2.37f), d2) + float2(0.31f, 0.73f);
+        float2 uv2 = WoterWorldToWaveFrame(worldXz * (waveTiling * scale2), d2) + float2(0.31f, 0.73f);
         uv2.x -= frac(r2 * timeSec);
 
-        float2 uv3 = WoterWorldToWaveFrame(worldXz * (waveTiling * 4.73f), d3) + float2(0.67f, 0.19f);
+        float2 uv3 = WoterWorldToWaveFrame(worldXz * (waveTiling * scale3), d3) + float2(0.67f, 0.19f);
         uv3.x -= frac(r3 * timeSec);
 
         o.uv12 = float4(uv1, uv2);
         o.uv3 = uv3;
     #else
-        float rad = windAngleDeg * (WOTER_ANIM_PI / 180.0f);
+        float rad = hasWind ? (windAngleDeg * (WOTER_ANIM_PI / 180.0f)) : 0.0f;
         float2 d1 = float2(cos(rad), sin(rad));
         float2 uv1 = WoterWorldToWaveFrame(worldXz * waveTiling, d1);
         float2 uv2 = WoterWorldToWaveFrame(worldXz * (waveTiling * 2.73f), d1) + float2(0.37f, 0.61f);
@@ -115,20 +134,22 @@ inline void SampleAnimatedSurfaceLut(
     sampler2D lut,
     WoterAnimatedUvs uvs,
     float windAngleDeg,
+    half enableWind,
     half maxSlope,
     half orbitalWarp,
     out half2 outWorldSlope,
     out half outHeight)
 {
+    bool hasWind = enableWind > 0.5h;
     #if defined(_WOTER_ANIMATION_ON)
         float2 d1, d2, d3;
-        ComputeWoterOctaveDirectors(windAngleDeg, d1, d2, d3);
+        ComputeWoterOctaveDirectors(windAngleDeg, enableWind, d1, d2, d3);
 
         half4 s1 = tex2D(lut, uvs.uv12.xy);
         half2 slope1 = WoterWaveSlopeToWorld(DecodeWoterSlope(s1.rg, maxSlope), (half2)d1);
 
         // Small-angle Stokes orbital advection warps shorter harmonics across primary swell crests.
-        float2 warp = (float2)(slope1 * (orbitalWarp * 0.085h));
+        float2 warp = (float2)(slope1 * (orbitalWarp * (hasWind ? 0.085h : 0.045h)));
 
         half4 s2 = tex2D(lut, uvs.uv12.zw - warp);
         half2 slope2 = WoterWaveSlopeToWorld(DecodeWoterSlope(s2.rg, maxSlope), (half2)d2);
@@ -136,10 +157,15 @@ inline void SampleAnimatedSurfaceLut(
         half4 s3 = tex2D(lut, uvs.uv3 - warp * 1.35f);
         half2 slope3 = WoterWaveSlopeToWorld(DecodeWoterSlope(s3.rg, maxSlope), (half2)d3);
 
-        outWorldSlope = slope1 + slope2 * 0.32h + slope3 * 0.13h;
-        outHeight = saturate(s1.b * 0.65h + s2.b * 0.24h + s3.b * 0.11h);
+        // Balanced 120-deg triad weights preserve identical RMS wave sparkle with zero net drift when wind is off.
+        outWorldSlope = hasWind
+            ? (slope1 + slope2 * 0.32h + slope3 * 0.13h)
+            : (slope1 * 0.62h + slope2 * 0.60h + slope3 * 0.56h);
+        outHeight = hasWind
+            ? saturate(s1.b * 0.65h + s2.b * 0.24h + s3.b * 0.11h)
+            : saturate((s1.b + s2.b + s3.b) * 0.3333h);
     #else
-        float rad = windAngleDeg * (WOTER_ANIM_PI / 180.0f);
+        float rad = hasWind ? (windAngleDeg * (WOTER_ANIM_PI / 180.0f)) : 0.0f;
         half2 d1 = half2(cos(rad), sin(rad));
 
         half4 s1 = tex2D(lut, uvs.uv12.xy);
@@ -160,6 +186,7 @@ inline half3 SampleAnimatedFloorCaustics(
     float waveSpeed,
     float basinDepth,
     float windAngleDeg,
+    half enableWind,
     float2 sunHoriz,
     half maxSlope,
     half maxCaustic,
@@ -167,13 +194,20 @@ inline half3 SampleAnimatedFloorCaustics(
     half dispersion)
 {
     float2 disp = sunHoriz * (float)dispersion;
+    bool hasWind = enableWind > 0.5h;
 
     #if defined(_WOTER_ANIMATION_ON)
         float2 d1, d2, d3;
-        ComputeWoterOctaveDirectors(windAngleDeg, d1, d2, d3);
+        ComputeWoterOctaveDirectors(windAngleDeg, enableWind, d1, d2, d3);
+        if (!hasWind)
+        {
+            // Counter-propagating caustic train undulates focal webs in place without sideways drift.
+            d2 = float2(-0.8660254f, 0.5f);
+        }
 
+        float scale2 = hasWind ? 1.41f : 1.08f;
         float r1 = WoterDispersiveUvRate(waveTiling, basinDepth, waveSpeed);
-        float r2 = WoterDispersiveUvRate(waveTiling * 1.41f, basinDepth, waveSpeed);
+        float r2 = WoterDispersiveUvRate(waveTiling * scale2, basinDepth, waveSpeed);
 
         float2 uv1 = WoterWorldToWaveFrame(rayProjXz * waveTiling, d1);
         uv1.x -= frac(r1 * timeSec);
@@ -182,7 +216,7 @@ inline half3 SampleAnimatedFloorCaustics(
         half2 slope1 = DecodeWoterSlope(center1.rg, maxSlope);
         float2 snellWarp = (float2)(slope1 * 0.055h);
 
-        float2 uv2 = WoterWorldToWaveFrame(rayProjXz * (waveTiling * 1.41f), d2) + float2(0.41f, 0.29f) - snellWarp;
+        float2 uv2 = WoterWorldToWaveFrame(rayProjXz * (waveTiling * scale2), d2) + float2(0.41f, 0.29f) - snellWarp;
         uv2.x -= frac(r2 * timeSec);
 
         half3 c1 = half3(
@@ -199,7 +233,7 @@ inline half3 SampleAnimatedFloorCaustics(
             ? (0.40h * (c1 + c2) + 0.60h * sqrt(max(c1 * c2, 0.0h)) * 1.22h)
             : c1;
     #else
-        float rad = windAngleDeg * (WOTER_ANIM_PI / 180.0f);
+        float rad = hasWind ? (windAngleDeg * (WOTER_ANIM_PI / 180.0f)) : 0.0f;
         float2 d1 = float2(cos(rad), sin(rad));
         float2 uv1 = WoterWorldToWaveFrame(rayProjXz * waveTiling, d1);
         half3 blended = half3(

@@ -59,4 +59,12 @@ inline half DecodeWoterCaustic(half rawA, half maxIrradiance)
     return (rawA * rawA) * maxIrradiance;
 }
 
+inline half EvaluateUnderwaterSnellFresnel(half3 n, half3 v, half waterIor)
+{
+    half underCosI = saturate(dot(n, v));
+    half rawUnderF = EvaluateDielectricFresnel(underCosI, waterIor);
+    half underAa = max((half)fwidth(underCosI) * 2.5h, 0.03h);
+    return smoothstep(0.02h, 0.98h + underAa, rawUnderF);
+}
+
 #endif

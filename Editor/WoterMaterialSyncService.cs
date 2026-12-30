@@ -20,6 +20,7 @@ namespace Is.Pig.WoterShoder.Editor
             "_LutMaxSlope",
             "_WaveTiling",
             "_RippleStrength",
+            "_EnableWind",
             "_WindAngleDeg",
             "_BasinDepth",
             "_WaterIOR",

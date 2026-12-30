@@ -21,8 +21,8 @@ namespace Is.Pig.WoterShoder.Editor
                 "_AbsorptionTint",
                 "_DeepFogColor"),
             WoterFeatureSectionSpec.Standard(
-                "caustic_lut_wind",
-                "Snell Caustic LUT & Wind",
+                "caustic_lut_basin",
+                "Snell Caustic LUT & Basin Depth",
                 "_DistortionLUT",
                 "_WaveTiling",
                 "_LutMaxSlope",
@@ -31,8 +31,12 @@ namespace Is.Pig.WoterShoder.Editor
                 "_WaterIOR",
                 "_CausticIntensity",
                 "_ChromaticDispersion",
-                "_WindAngleDeg",
                 "_BasinDepth"),
+            WoterFeatureSectionSpec.OptionalToggle(
+                "directional_wind",
+                "Directional Wind (Optional)",
+                "_EnableWind",
+                "_WindAngleDeg"),
             WoterFeatureSectionSpec.OptionalToggle(
                 "wave_animation",
                 "Wave Animation (Optional)",

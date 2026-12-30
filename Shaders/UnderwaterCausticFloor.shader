@@ -18,10 +18,11 @@ Shader "Etoile/WoterShoder/UnderwaterCausticFloor"
         _CausticIntensity ("Caustic Strength", Range(0.0, 2.5)) = 0.90
         _ChromaticDispersion ("Prismatic Dispersion", Range(0.0, 0.01)) = 0.0018
 
-        [Header(Dispersive Wave Animation)]
+        [Header(Dispersive Wave Animation and Wind)]
         [Toggle(_WOTER_ANIMATION_ON)] _EnableAnimation ("Enable Wave Animation", Float) = 1
         _WaveSpeed ("Wave Animation Speed", Range(0.0, 4.0)) = 1.00
         _BasinDepth ("Water Basin Depth H (meters)", Range(0.05, 20.0)) = 2.25
+        [Toggle] _EnableWind ("Enable Directional Wind", Float) = 1
         _WindAngleDeg ("Dominant Wind Angle (deg)", Range(0.0, 360.0)) = 28.0
         [HideInInspector] _AnimTimeOffset ("Manual Time Offset", Float) = 0.0
 

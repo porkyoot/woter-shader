@@ -18,6 +18,7 @@ namespace Is.Pig.WoterShoder.Editor
         private readonly List<UnityEngine.Object> _ownedAssets = new List<UnityEngine.Object>();
         private readonly List<Light> _temporarilyMutedLights = new List<Light>();
         private readonly Material _previousSkybox;
+        private readonly Light _previousSun;
 
         public WoterTestSceneRig(
             GameObject root,
@@ -31,7 +32,9 @@ namespace Is.Pig.WoterShoder.Editor
             FloorMaterial = floorMat;
             SunLight = root.GetComponentInChildren<Light>();
             _previousSkybox = RenderSettings.skybox;
+            _previousSun = RenderSettings.sun;
             RenderSettings.skybox = skybox;
+            RenderSettings.sun = SunLight;
 
             foreach (Light sceneLight in UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
             {
@@ -51,6 +54,7 @@ namespace Is.Pig.WoterShoder.Editor
         public void Dispose()
         {
             RenderSettings.skybox = _previousSkybox;
+            RenderSettings.sun = _previousSun;
             foreach (Light muted in _temporarilyMutedLights)
             {
                 if (muted != null) muted.enabled = true;

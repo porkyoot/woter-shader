@@ -105,6 +105,7 @@ namespace Is.Pig.WoterShoder.Editor
             mat.SetFloat("_WaterIOR", cfg.WaterIor);
             mat.SetFloat("_WaveSpeed", 1.00f);
             mat.SetFloat("_BasinDepth", 2.25f);
+            mat.SetFloat("_EnableWind", 1.0f);
             mat.SetFloat("_WindAngleDeg", 28.0f);
             mat.SetFloat("_WaterSurfaceY", -0.15f);
             mat.SetFloat("_CausticIntensity", 0.92f);
@@ -162,6 +163,7 @@ namespace Is.Pig.WoterShoder.Editor
             mat.SetFloat("_RippleStrength", 1.00f);
             mat.SetFloat("_WaveSpeed", 1.00f);
             mat.SetFloat("_BasinDepth", 2.25f);
+            mat.SetFloat("_EnableWind", 1.0f);
             mat.SetFloat("_WindAngleDeg", 28.0f);
             mat.SetFloat("_OrbitalWarp", 1.00f);
             mat.SetFloat("_WaterIOR", cfg.WaterIor);
@@ -171,9 +173,13 @@ namespace Is.Pig.WoterShoder.Editor
             mat.SetColor("_HorizonSkyColor", new Color(0.48f, 0.72f, 0.93f, 1.0f));
             mat.SetColor("_ZenithSkyColor", new Color(0.18f, 0.42f, 0.74f, 1.0f));
             mat.SetColor("_CrestScatterColor", new Color(0.10f, 0.52f, 0.62f, 1.0f));
+            mat.SetFloat("_EnableBoxProjection", 1.0f);
+            mat.SetFloat("_ReflectionIntensity", 1.0f);
+            mat.SetFloat("_MirrorDistortion", 0.085f);
             mat.SetFloat("_Cull", 0.0f);
             mat.SetFloat(WoterMaterialSyncService.SyncLockProp, 1.0f);
             WoterMaterialSyncService.SetAnimationEnabled(mat, true);
+            WoterVrcMirrorConfigurator.SetReflectionMode(mat, WoterReflectionMode.Probes);
             mat.enableInstancing = true;
         }
 

@@ -10,8 +10,10 @@ namespace Is.Pig.WoterShoder.Tests.Editor
         public void GetFeatureSections_CoversAllVisibleSurfacePropertiesWithOptionalAnimationAccordion()
         {
             IReadOnlyList<WoterFeatureSectionSpec> sections = WoterDirectionalShaderGui.GetFeatureSections();
-            Assert.AreEqual(5, sections.Count);
-            Assert.AreEqual("_EnableAnimation", sections[2].TogglePropertyName);
+            Assert.AreEqual(7, sections.Count);
+            Assert.AreEqual("_EnableWind", sections[2].TogglePropertyName);
+            Assert.AreEqual("reflections", sections[3].SectionId);
+            Assert.AreEqual("_EnableAnimation", sections[4].TogglePropertyName);
             WoterAccordionDrawerTests.AssertShaderAccordionBijection(
                 WoterCompanionMaterialLocator.SurfaceShaderName, sections);
         }

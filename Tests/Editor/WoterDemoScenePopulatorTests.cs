@@ -9,6 +9,7 @@ namespace Is.Pig.WoterShoder.Tests.Editor
         [Test]
         public void PopulateActiveScene_SpawnsWalkableDeckRampAndWaterPlaneIdempotently()
         {
+            Light prevSun = RenderSettings.sun;
             GameObject first = WoterDemoScenePopulator.PopulateActiveScene(saveScene: false);
             try
             {
@@ -21,6 +22,12 @@ namespace Is.Pig.WoterShoder.Tests.Editor
                 Assert.IsNotNull(deck);
                 Assert.IsNotNull(ramp);
                 Assert.AreEqual(WoterDemoScenePopulator.WaterLevelY, water.localPosition.y, 1e-4f);
+                Assert.AreEqual(PlanarReflectionMath.WaterLayer, water.gameObject.layer);
+                Assert.IsNotNull(first.transform.Find(WoterVrcMirrorConfigurator.ProbeChildName));
+                Assert.IsNotNull(first.transform.Find("ReflectionArch_Lintel"));
+                Assert.IsNotNull(first.transform.Find("ShoreCyanGlassScreen"));
+                Assert.IsNotNull(RenderSettings.sun);
+                Assert.AreEqual(1.15f, RenderSettings.sun.intensity, 1e-3f);
                 Assert.IsNotNull(deck.GetComponent<BoxCollider>());
                 Assert.IsNotNull(ramp.GetComponent<BoxCollider>());
 
@@ -38,6 +45,7 @@ namespace Is.Pig.WoterShoder.Tests.Editor
             finally
             {
                 if (first != null) Object.DestroyImmediate(first);
+                RenderSettings.sun = prevSun;
             }
         }
     }

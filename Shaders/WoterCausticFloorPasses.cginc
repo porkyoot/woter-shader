@@ -18,6 +18,7 @@ half _RippleStrength;
 half _WaterIOR;
 half _CausticIntensity;
 half _ChromaticDispersion;
+half _EnableWind;
 float _WaveSpeed;
 float _BasinDepth;
 float _WindAngleDeg;
@@ -47,7 +48,7 @@ inline half3 SampleProjectedCaustics(float3 worldPos, half3 worldNormal, float3 
 
     half3 caustic = SampleAnimatedFloorCaustics(
         _DistortionLUT, rayProjXz, _WaveTiling, timeSec, _WaveSpeed, _BasinDepth,
-        _WindAngleDeg, sunHorizontal, _LutMaxSlope, _LutMaxCaustic, effectiveIntensity, _ChromaticDispersion);
+        _WindAngleDeg, _EnableWind, sunHorizontal, _LutMaxSlope, _LutMaxCaustic, effectiveIntensity, _ChromaticDispersion);
 
     half subMask = saturate((half)(submergence * 4.0f)) * saturate(worldNormal.y * 0.72h + 0.28h)
                  * saturate((half)(lightDir.y * 3.0f));

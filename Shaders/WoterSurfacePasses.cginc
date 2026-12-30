@@ -2,28 +2,14 @@
 #define WOTER_SURFACE_PASSES_INCLUDED
 
 #include "WoterLighting.cginc"
+#include "WoterReflections.cginc"
 #include "WoterWaveAnimation.cginc"
 
 sampler2D _DistortionLUT;
-half4 _DownColor;
-half4 _OutColor;
-half4 _HorizonSkyColor;
-half4 _ZenithSkyColor;
-half4 _CrestScatterColor;
-half _OpticalDepth;
-half _MinAmbientFloor;
-float _WaveTiling;
-half _LutMaxSlope;
-half _RippleStrength;
-half _CrestScatterStrength;
-half _WaterIOR;
-half _SunGlintIntensity;
-half _SunRoughness;
-float _WaveSpeed;
-float _BasinDepth;
-float _WindAngleDeg;
-half _OrbitalWarp;
-float _AnimTimeOffset;
+half4 _DownColor, _OutColor, _HorizonSkyColor, _ZenithSkyColor, _CrestScatterColor;
+half _OpticalDepth, _MinAmbientFloor, _EnableBoxProjection, _ReflectionIntensity, _MirrorDistortion, _EnableWind;
+half _LutMaxSlope, _RippleStrength, _CrestScatterStrength, _WaterIOR, _SunGlintIntensity, _SunRoughness, _OrbitalWarp;
+float _WaveTiling, _WaveSpeed, _BasinDepth, _WindAngleDeg, _AnimTimeOffset;
 
 struct WoterBaseAppdata
 {
@@ -41,6 +27,9 @@ struct WoterBaseV2f
     half3 worldNormal : TEXCOORD2;
     float3 worldPos : TEXCOORD3;
     UNITY_SHADOW_COORDS(4)
+    #if defined(_REFLECTIONMODE_AVATARMIRRORANDPROBES) || defined(_REFLECTIONMODE_FULLMIRROR)
+        float4 mirrorProj : TEXCOORD5;
+    #endif
     UNITY_VERTEX_OUTPUT_STEREO
 };
 
@@ -57,12 +46,15 @@ WoterBaseV2f WoterVertBase(WoterBaseAppdata v)
 
     float timeSec = _Time.y + _AnimTimeOffset;
     WoterAnimatedUvs uvs = ComputeAnimatedSurfaceUvs(
-        o.worldPos.xz, _WaveTiling, timeSec, _WaveSpeed, _BasinDepth, _WindAngleDeg);
+        o.worldPos.xz, _WaveTiling, timeSec, _WaveSpeed, _BasinDepth, _WindAngleDeg, _EnableWind);
     o.animUv12 = uvs.uv12;
     o.animUv3AndLm.xy = uvs.uv3;
 
     #if defined(LIGHTMAP_ON)
         o.animUv3AndLm.zw = v.uv1 * unity_LightmapST.xy + unity_LightmapST.zw;
+    #endif
+    #if defined(_REFLECTIONMODE_AVATARMIRRORANDPROBES) || defined(_REFLECTIONMODE_FULLMIRROR)
+        o.mirrorProj = ComputeNonStereoScreenPos(o.pos);
     #endif
     UNITY_TRANSFER_SHADOW(o, v.uv1);
     return o;
@@ -78,7 +70,7 @@ half4 WoterFragBase(WoterBaseV2f i, fixed facing : VFACE) : SV_Target
 
     half2 combinedSlope;
     half waveHeight;
-    SampleAnimatedSurfaceLut(_DistortionLUT, uvs, _WindAngleDeg, _LutMaxSlope, _OrbitalWarp, combinedSlope, waveHeight);
+    SampleAnimatedSurfaceLut(_DistortionLUT, uvs, _WindAngleDeg, _EnableWind, _LutMaxSlope, _OrbitalWarp, combinedSlope, waveHeight);
 
     bool frontFace = facing >= 0.0;
     half3 geomN = normalize(i.worldNormal) * (frontFace ? 1.0h : -1.0h);
@@ -110,11 +102,7 @@ half4 WoterFragBase(WoterBaseV2f i, fixed facing : VFACE) : SV_Target
 
     if (!frontFace)
     {
-        half cosThetaI = saturate(dot(n, v));
-        half rawFresnel = EvaluateDielectricFresnel(cosThetaI, _WaterIOR);
-        half aaWidth = max((half)fwidth(cosThetaI) * 2.5h, 0.03h);
-        half fresnel = smoothstep(0.02h, 0.98h + aaWidth, rawFresnel);
-
+        half fresnel = EvaluateUnderwaterSnellFresnel(n, v, _WaterIOR);
         WoterSurfaceInput underSurf = { i.worldPos, uvs.uv12.xy, geomN, n, v, waveHeight, fresnel, false };
         half3 underTirAlbedo = lerp(_DownColor.rgb * 0.42h, _OutColor.rgb * 0.52h, crestBase + 0.28h);
         half3 ambientUnder = lerp(downAlbedo, underTirAlbedo, fresnel)
@@ -141,8 +129,14 @@ half4 WoterFragBase(WoterBaseV2f i, fixed facing : VFACE) : SV_Target
 
     half3 effectiveGi = bakedGi * (hasRealtimeSun ? (0.35h + 0.60h * sunElevationFactor) : 0.75h);
     half3 litWaterBody = waterAlbedo * effectiveGi + (directLit.rgb - glintAndMieOnly.rgb);
-    half3 envSkyRgb = SampleWoterEnvironmentReflection(reflect(-v, n), _SunRoughness, _HorizonSkyColor.rgb, _ZenithSkyColor.rgb)
-                    * sunElevationFactor;
+    float4 mirrorProj = float4(0.0f, 0.0f, 0.0f, 1.0f);
+    #if defined(_REFLECTIONMODE_AVATARMIRRORANDPROBES) || defined(_REFLECTIONMODE_FULLMIRROR)
+        mirrorProj = i.mirrorProj;
+    #endif
+    half3 envSkyRgb = EvaluateWoterReflection(
+        i.worldPos, reflect(-v, n), mirrorProj, combinedSlope * _RippleStrength, _SunRoughness,
+        _EnableBoxProjection, _MirrorDistortion, _ReflectionIntensity, sunElevationFactor,
+        _HorizonSkyColor.rgb, _ZenithSkyColor.rgb);
 
     half totalTransmittance = (1.0h - fresnel) * (1.0h - max(volumeOpacity, _DownColor.a));
     half alpha = saturate(1.0h - totalTransmittance * (1.0h - _OutColor.a * 0.12h));
@@ -182,7 +176,7 @@ WoterAddV2f WoterVertAdd(WoterAddAppdata v)
 
     float timeSec = _Time.y + _AnimTimeOffset;
     WoterAnimatedUvs uvs = ComputeAnimatedSurfaceUvs(
-        o.worldPos.xz, _WaveTiling, timeSec, _WaveSpeed, _BasinDepth, _WindAngleDeg);
+        o.worldPos.xz, _WaveTiling, timeSec, _WaveSpeed, _BasinDepth, _WindAngleDeg, _EnableWind);
     o.animUv12 = uvs.uv12;
     o.animUv3 = uvs.uv3;
     UNITY_TRANSFER_LIGHTING(o, float2(0.0f, 0.0f));
@@ -203,7 +197,7 @@ half4 WoterFragAdd(WoterAddV2f i, fixed facing : VFACE) : SV_Target
     WoterAnimatedUvs uvs = { i.animUv12, i.animUv3 };
     half2 combinedSlope;
     half waveHeight;
-    SampleAnimatedSurfaceLut(_DistortionLUT, uvs, _WindAngleDeg, _LutMaxSlope, _OrbitalWarp, combinedSlope, waveHeight);
+    SampleAnimatedSurfaceLut(_DistortionLUT, uvs, _WindAngleDeg, _EnableWind, _LutMaxSlope, _OrbitalWarp, combinedSlope, waveHeight);
 
     bool frontFace = facing >= 0.0;
     half3 geomN = normalize(i.worldNormal) * (frontFace ? 1.0h : -1.0h);
@@ -214,10 +208,7 @@ half4 WoterFragAdd(WoterAddV2f i, fixed facing : VFACE) : SV_Target
 
     if (!frontFace)
     {
-        half underCosI = saturate(dot(n, v));
-        half rawUnderF = EvaluateDielectricFresnel(underCosI, _WaterIOR);
-        half underAa = max((half)fwidth(underCosI) * 2.5h, 0.03h);
-        half underFresnel = smoothstep(0.02h, 0.98h + underAa, rawUnderF);
+        half underFresnel = EvaluateUnderwaterSnellFresnel(n, v, _WaterIOR);
         half underAlpha = lerp(_DownColor.a, 0.985h, underFresnel);
 
         half crestBase = smoothstep(0.45h, 0.92h, waveHeight) * (_CrestScatterStrength * 0.55h);

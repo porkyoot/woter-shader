@@ -13,6 +13,7 @@ namespace Is.Pig.WoterShoder.Editor
         public float MeanFrameDelta;
         public float MaxLuminanceDrift;
         public float ShallowVsDeepDelta;
+        public float WindlessAnimatedDelta;
         public float DisabledAnimationDelta;
     }
 
@@ -47,34 +48,10 @@ namespace Is.Pig.WoterShoder.Editor
             List<Texture2D> frames = new List<Texture2D>();
             try
             {
-                float shallowVsDeep;
-                float disabledDelta;
                 using (WoterTestSceneRig rig = WoterTestSceneBuilder.BuildOpticalTestTank(lut, cfg))
                 {
-                    CapturePoolTimelapse(rig, viewRes, outputDir, frames);
-                    shallowVsDeep = MeasureTwoStateProbeDelta(
-                        rig,
-                        viewRes,
-                        () => SetSimulationTimestamp(rig, 1.5f, basinDepth: 0.12f),
-                        () => SetSimulationTimestamp(rig, 1.5f, basinDepth: 8.0f));
-                    disabledDelta = MeasureTwoStateProbeDelta(
-                        rig,
-                        viewRes,
-                        () =>
-                        {
-                            WoterMaterialSyncService.SetAnimationEnabled(rig.WaterMaterial, false);
-                            WoterMaterialSyncService.SetAnimationEnabled(rig.FloorMaterial, false);
-                            SetSimulationTimestamp(rig, 0.0f, basinDepth: 2.25f);
-                        },
-                        () => SetSimulationTimestamp(rig, 1.85f, basinDepth: 2.25f));
+                    return ExecuteSuiteInTank(rig, outputDir, viewRes, frames);
                 }
-
-                string sheetPath = Path.Combine(outputDir, "02_dynamic_timelapse_2x2.png");
-                LutDiagnosticSheetRenderer.Write2x2TileSheet(sheetPath, viewRes, frames);
-
-                DynamicAnimationReport report = ComputeTemporalReport(sheetPath, shallowVsDeep, disabledDelta, frames);
-                File.WriteAllText(Path.Combine(outputDir, "dynamic_report.json"), JsonUtility.ToJson(report, true));
-                return report;
             }
             finally
             {
@@ -85,6 +62,48 @@ namespace Is.Pig.WoterShoder.Editor
 
                 if (ownsLut && lut != null) UnityEngine.Object.DestroyImmediate(lut);
             }
+        }
+
+        private static DynamicAnimationReport ExecuteSuiteInTank(
+            WoterTestSceneRig rig,
+            string outputDir,
+            int viewRes,
+            List<Texture2D> frames)
+        {
+            CapturePoolTimelapse(rig, viewRes, outputDir, frames);
+            float shallowVsDeep = MeasureTwoStateProbeDelta(
+                rig,
+                viewRes,
+                () => SetSimulationTimestamp(rig, 1.5f, basinDepth: 0.12f),
+                () => SetSimulationTimestamp(rig, 1.5f, basinDepth: 8.0f));
+            float windlessDelta = MeasureTwoStateProbeDelta(
+                rig,
+                viewRes,
+                () =>
+                {
+                    rig.WaterMaterial.SetFloat("_EnableWind", 0.0f);
+                    rig.FloorMaterial.SetFloat("_EnableWind", 0.0f);
+                    SetSimulationTimestamp(rig, 0.0f, basinDepth: 2.25f);
+                },
+                () => SetSimulationTimestamp(rig, 1.25f, basinDepth: 2.25f));
+            float disabledDelta = MeasureTwoStateProbeDelta(
+                rig,
+                viewRes,
+                () =>
+                {
+                    WoterMaterialSyncService.SetAnimationEnabled(rig.WaterMaterial, false);
+                    WoterMaterialSyncService.SetAnimationEnabled(rig.FloorMaterial, false);
+                    SetSimulationTimestamp(rig, 0.0f, basinDepth: 2.25f);
+                },
+                () => SetSimulationTimestamp(rig, 1.85f, basinDepth: 2.25f));
+
+            string sheetPath = Path.Combine(outputDir, "02_dynamic_timelapse_2x2.png");
+            LutDiagnosticSheetRenderer.Write2x2TileSheet(sheetPath, viewRes, frames);
+
+            DynamicAnimationReport report = ComputeTemporalReport(sheetPath, shallowVsDeep, disabledDelta, frames);
+            report.WindlessAnimatedDelta = windlessDelta;
+            File.WriteAllText(Path.Combine(outputDir, "dynamic_report.json"), JsonUtility.ToJson(report, true));
+            return report;
         }
 
         private static void CapturePoolTimelapse(
@@ -106,7 +125,7 @@ namespace Is.Pig.WoterShoder.Editor
                 for (int i = 0; i < timestamps.Length; i++)
                 {
                     SetSimulationTimestamp(rig, timestamps[i], basinDepth: 2.25f);
-                    Texture2D tex = CaptureSingleFrame(cam, rt);
+                    Texture2D tex = WoterPlanarMirrorSimulator.CaptureCameraFrame(cam, rt);
                     File.WriteAllBytes(Path.Combine(outDir, $"frame_{i:00}_t{timestamps[i]:F2}.png"), tex.EncodeToPNG());
                     frames.Add(tex);
                 }
@@ -134,12 +153,12 @@ namespace Is.Pig.WoterShoder.Editor
             try
             {
                 configureFirst();
-                Texture2D first = CaptureSingleFrame(cam, rt);
+                Texture2D first = WoterPlanarMirrorSimulator.CaptureCameraFrame(cam, rt);
                 configureSecond();
-                Texture2D second = CaptureSingleFrame(cam, rt);
+                Texture2D second = WoterPlanarMirrorSimulator.CaptureCameraFrame(cam, rt);
                 try
                 {
-                    return ComputeMeanAbsPixelDelta(first.GetPixels32(), second.GetPixels32());
+                    return WoterPlanarMirrorSimulator.ComputeMeanRgbDelta(first, second);
                 }
                 finally
                 {
@@ -149,6 +168,8 @@ namespace Is.Pig.WoterShoder.Editor
             }
             finally
             {
+                rig.WaterMaterial.SetFloat("_EnableWind", 1.0f);
+                rig.FloorMaterial.SetFloat("_EnableWind", 1.0f);
                 WoterMaterialSyncService.SetAnimationEnabled(rig.WaterMaterial, true);
                 WoterMaterialSyncService.SetAnimationEnabled(rig.FloorMaterial, true);
                 SetSimulationTimestamp(rig, 0.0f, basinDepth: 2.25f);
@@ -180,19 +201,6 @@ namespace Is.Pig.WoterShoder.Editor
             rig.FloorMaterial.SetFloat("_AnimTimeOffset", timeSec);
         }
 
-        private static Texture2D CaptureSingleFrame(Camera cam, RenderTexture rt)
-        {
-            cam.targetTexture = rt;
-            cam.Render();
-            RenderTexture prev = RenderTexture.active;
-            RenderTexture.active = rt;
-            Texture2D tex = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false, false);
-            tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
-            tex.Apply();
-            RenderTexture.active = prev;
-            return tex;
-        }
-
         private static DynamicAnimationReport ComputeTemporalReport(
             string sheetPath,
             float shallowVsDeep,
@@ -210,7 +218,7 @@ namespace Is.Pig.WoterShoder.Editor
                 if (m.MeanLuminance > maxLum) maxLum = m.MeanLuminance;
                 if (i > 0)
                 {
-                    totalDiff += ComputeMeanAbsPixelDelta(frames[i - 1].GetPixels32(), frames[i].GetPixels32());
+                    totalDiff += WoterPlanarMirrorSimulator.ComputeMeanRgbDelta(frames[i - 1], frames[i]);
                 }
             }
 
@@ -222,17 +230,6 @@ namespace Is.Pig.WoterShoder.Editor
                 ShallowVsDeepDelta = shallowVsDeep,
                 DisabledAnimationDelta = disabledDelta
             };
-        }
-
-        private static float ComputeMeanAbsPixelDelta(Color32[] a, Color32[] b)
-        {
-            double sum = 0.0;
-            for (int i = 0; i < a.Length; i++)
-            {
-                sum += (Mathf.Abs(a[i].r - b[i].r) + Mathf.Abs(a[i].g - b[i].g) + Mathf.Abs(a[i].b - b[i].b)) / (3.0 * 255.0);
-            }
-
-            return (float)(sum / a.Length);
         }
     }
 }

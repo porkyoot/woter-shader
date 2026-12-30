@@ -1,15 +1,16 @@
 using System.Collections.Generic;
 using UnityEditor;
+using UnityEngine;
 
 namespace Is.Pig.WoterShoder.Editor
 {
     /// <summary>
     /// Single-responsibility Material Inspector for Etoile/WoterShoder/DirectionalTint,
-    /// organizing surface optics, LUT, wind, optional wave animation, and underwater sync into accordions.
+    /// organizing surface optics, LUT, wind, optional wave animation, reflections, and underwater sync into accordions.
     /// </summary>
     public sealed class WoterDirectionalShaderGui : ShaderGUI
     {
-        private static readonly WoterFeatureSectionSpec[] Sections =
+        private static readonly WoterFeatureSectionSpec[] NonReflectionSections =
         {
             WoterFeatureSectionSpec.Standard(
                 "tinting_volume",
@@ -20,14 +21,18 @@ namespace Is.Pig.WoterShoder.Editor
                 "_CrestScatterColor",
                 "_CrestScatterStrength"),
             WoterFeatureSectionSpec.Standard(
-                "lut_wind",
-                "Distortion LUT & Wind",
+                "lut_basin",
+                "Distortion LUT & Basin Depth",
                 "_DistortionLUT",
                 "_WaveTiling",
                 "_LutMaxSlope",
                 "_RippleStrength",
-                "_WindAngleDeg",
                 "_BasinDepth"),
+            WoterFeatureSectionSpec.OptionalToggle(
+                "directional_wind",
+                "Directional Wind (Optional)",
+                "_EnableWind",
+                "_WindAngleDeg"),
             WoterFeatureSectionSpec.OptionalToggle(
                 "wave_animation",
                 "Wave Animation (Optional)",
@@ -35,14 +40,11 @@ namespace Is.Pig.WoterShoder.Editor
                 "_WaveSpeed",
                 "_OrbitalWarp"),
             WoterFeatureSectionSpec.Standard(
-                "optics_sky",
-                "Dielectric Optics & Sky Reflection",
+                "dielectric_optics",
+                "Dielectric Fresnel & Solar Glint",
                 "_WaterIOR",
                 "_SunGlintIntensity",
-                "_SunRoughness",
-                "_HorizonSkyColor",
-                "_ZenithSkyColor",
-                "_MinAmbientFloor"),
+                "_SunRoughness"),
             WoterFeatureSectionSpec.Pipeline(
                 "Rendering Pipeline & Instancing",
                 "_Cull",
@@ -50,14 +52,40 @@ namespace Is.Pig.WoterShoder.Editor
                 "_DstBlend")
         };
 
+        private static readonly WoterFeatureSectionSpec ReflectionSectionSpec =
+            WoterFeatureSectionSpec.Standard(
+                "reflections",
+                "Reflections (Probes & VRChat Mirror)",
+                "_ReflectionMode",
+                "_EnableBoxProjection",
+                "_ReflectionIntensity",
+                "_MirrorDistortion",
+                "_HorizonSkyColor",
+                "_ZenithSkyColor",
+                "_MinAmbientFloor");
+
         public static IReadOnlyList<WoterFeatureSectionSpec> GetFeatureSections()
         {
-            return Sections;
+            List<WoterFeatureSectionSpec> all = new List<WoterFeatureSectionSpec>(NonReflectionSections.Length + 1);
+            all.AddRange(NonReflectionSections);
+            all.Insert(3, ReflectionSectionSpec);
+            return all;
         }
 
         public override void OnGUI(MaterialEditor materialEditor, MaterialProperty[] properties)
         {
-            WoterSyncAccordionSection.DrawInspector(materialEditor, properties, "Surface", Sections);
+            Material activeMat = materialEditor.target as Material;
+            materialEditor.SetDefaultGUIWidths();
+
+            WoterSyncAccordionSection.DrawSyncCard("Surface", activeMat);
+            bool reflChanged = WoterReflectionsAccordionSection.Draw(materialEditor, properties, "Surface");
+            bool featChanged = WoterAccordionDrawer.DrawFeatureSections(
+                materialEditor, properties, "Surface", NonReflectionSections);
+
+            if ((reflChanged || featChanged) && activeMat != null)
+            {
+                WoterMaterialSyncService.PropagateIfLocked(activeMat);
+            }
         }
     }
 }

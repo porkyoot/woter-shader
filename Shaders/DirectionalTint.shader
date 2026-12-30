@@ -9,10 +9,16 @@ Shader "Etoile/WoterShoder/DirectionalTint"
         _CrestScatterColor ("Wave Crest Subsurface Albedo (RGB)", Color) = (0.12, 0.62, 0.72, 1.0)
         _CrestScatterStrength ("Wave Crest Scatter", Range(0.0, 1.5)) = 0.42
 
-        [Header(Sky and Probe Reflection)]
-        _HorizonSkyColor ("Horizon Reflection Tint (RGB)", Color) = (0.48, 0.72, 0.93, 1.0)
-        _ZenithSkyColor ("Zenith Reflection Tint (RGB)", Color) = (0.18, 0.42, 0.74, 1.0)
+        [Header(Reflections Probes and VRChat Planar Mirror)]
+        [KeywordEnum(Probes, AvatarMirrorAndProbes, FullMirror)] _ReflectionMode ("Reflection Mode", Float) = 0
+        [Toggle] _EnableBoxProjection ("Box-Projected Reflection Probes", Float) = 1
+        _ReflectionIntensity ("Reflection Intensity", Range(0.0, 2.0)) = 1.00
+        _MirrorDistortion ("Planar Mirror Wave Distortion", Range(0.0, 0.35)) = 0.085
+        _HorizonSkyColor ("Horizon Fallback Tint (RGB)", Color) = (0.48, 0.72, 0.93, 1.0)
+        _ZenithSkyColor ("Zenith Fallback Tint (RGB)", Color) = (0.18, 0.42, 0.74, 1.0)
         _MinAmbientFloor ("Minimum Unlit Floor", Range(0.0, 0.25)) = 0.02
+        [HideInInspector] _ReflectionTex0 ("VRChat Planar Reflection Left", 2D) = "black" {}
+        [HideInInspector] _ReflectionTex1 ("VRChat Planar Reflection Right", 2D) = "black" {}
 
         [Header(Surface Gradient Distortion LUT)]
         [NoScaleOffset] _DistortionLUT ("Distortion LUT (RG=Slope B=Height A=Caustic)", 2D) = "gray" {}
@@ -20,10 +26,11 @@ Shader "Etoile/WoterShoder/DirectionalTint"
         _LutMaxSlope ("LUT Max Encoded Slope", Float) = 0.45
         _RippleStrength ("Surface Ripple Strength", Range(0.0, 2.5)) = 1.00
 
-        [Header(Dispersive Wave Animation)]
+        [Header(Dispersive Wave Animation and Wind)]
         [Toggle(_WOTER_ANIMATION_ON)] _EnableAnimation ("Enable Wave Animation", Float) = 1
         _WaveSpeed ("Wave Animation Speed", Range(0.0, 4.0)) = 1.00
         _BasinDepth ("Water Basin Depth H (meters)", Range(0.05, 20.0)) = 2.25
+        [Toggle] _EnableWind ("Enable Directional Wind", Float) = 1
         _WindAngleDeg ("Dominant Wind Angle (deg)", Range(0.0, 360.0)) = 28.0
         _OrbitalWarp ("Stokes Orbital Harmonic Warp", Range(0.0, 2.0)) = 1.00
         [HideInInspector] _AnimTimeOffset ("Manual Time Offset", Float) = 0.0
@@ -47,13 +54,13 @@ Shader "Etoile/WoterShoder/DirectionalTint"
     {
         Tags
         {
-            "Queue" = "Transparent"
+            "Queue" = "Transparent-4"
             "RenderType" = "Transparent"
             "IgnoreProjector" = "True"
             "PreviewType" = "Plane"
         }
 
-        // Primary Realtime/Mixed Sun + Baked Lightmaps + SH Probes + Reflection Cubemap
+        // Primary Realtime/Mixed Sun + Baked Lightmaps + SH Probes + Reflection Probes / VRChat Mirror
         Pass
         {
             Name "FORWARD_WATER_BASE"
@@ -62,7 +69,7 @@ Shader "Etoile/WoterShoder/DirectionalTint"
             Cull [_Cull]
             ZWrite Off
             ZTest LEqual
-            Blend [_SrcBlend] [_DstBlend]
+            Blend [_SrcBlend] [_DstBlend], One OneMinusSrcAlpha
 
             CGPROGRAM
             #pragma vertex vert
@@ -71,6 +78,7 @@ Shader "Etoile/WoterShoder/DirectionalTint"
             #pragma multi_compile_fwdbase
             #pragma multi_compile_instancing
             #pragma shader_feature_local _WOTER_ANIMATION_ON
+            #pragma shader_feature_local _REFLECTIONMODE_PROBES _REFLECTIONMODE_AVATARMIRRORANDPROBES _REFLECTIONMODE_FULLMIRROR
 
             #include "WoterSurfacePasses.cginc"
 

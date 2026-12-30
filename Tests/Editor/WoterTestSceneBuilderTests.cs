@@ -23,7 +23,7 @@ namespace Is.Pig.WoterShoder.Tests.Editor
                     Assert.IsNotNull(rig.FloorMaterial);
                     Assert.AreNotEqual("Hidden/InternalErrorShader", rig.WaterMaterial.shader.name);
                     Assert.AreNotEqual("Hidden/InternalErrorShader", rig.FloorMaterial.shader.name);
-                    Assert.AreEqual(3000, rig.WaterMaterial.renderQueue);
+                    Assert.AreEqual(2996, rig.WaterMaterial.renderQueue);
                 }
 
                 Assert.IsTrue(rootRef == null, "Disposing WoterTestSceneRig must destroy temporary scene objects.");

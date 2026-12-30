@@ -35,28 +35,6 @@ inline half3 ExtractDominantShDirection()
     return lenSq > 1e-5h ? (shDir * rsqrt(lenSq)) : half3(0.0h, 1.0h, 0.0h);
 }
 
-inline half3 SampleWoterEnvironmentReflection(
-    half3 reflDir,
-    half roughness,
-    half3 horizonFallback,
-    half3 zenithFallback)
-{
-    half skyElev = sqrt(saturate(reflDir.y + 0.08h));
-    half3 analyticSky = lerp(horizonFallback, zenithFallback, skyElev);
-
-    #if defined(UNITY_PASS_FORWARDBASE)
-        half mip = roughness * 5.0h;
-        half4 rawCube = UNITY_SAMPLE_TEXCUBE_LOD(unity_SpecCube0, reflDir, mip);
-        half3 probeRgb = DecodeHDR(rawCube, unity_SpecCube0_HDR);
-        half probeLum = dot(probeRgb, half3(0.2126h, 0.7152h, 0.0722h));
-        return probeLum > 1e-4h
-            ? lerp(probeRgb, probeRgb * analyticSky * 1.45h, 0.45h)
-            : (analyticSky * max(half3(0.08h, 0.08h, 0.10h), ShadeSH9(half4(0.0h, 1.0h, 0.0h, 1.0h))));
-    #else
-        return analyticSky;
-    #endif
-}
-
 inline void EvaluateWoterBakedGi(
     float2 lightmapUv,
     half3 worldNormal,

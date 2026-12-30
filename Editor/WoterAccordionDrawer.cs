@@ -56,6 +56,35 @@ namespace Is.Pig.WoterShoder.Editor
 
             return names;
         }
+
+        public bool ReadToggle(Material mat)
+        {
+            if (TogglePropertyName == WoterMaterialSyncService.EnableAnimationProp)
+            {
+                return WoterMaterialSyncService.IsAnimationEnabled(mat);
+            }
+
+            return mat != null && mat.HasProperty(TogglePropertyName) && mat.GetFloat(TogglePropertyName) >= 0.5f;
+        }
+
+        public void WriteToggle(UnityEngine.Object[] targets, bool enabled)
+        {
+            for (int i = 0; i < targets.Length; i++)
+            {
+                Material mat = targets[i] as Material;
+                if (mat == null) continue;
+                if (TogglePropertyName == WoterMaterialSyncService.EnableAnimationProp)
+                {
+                    WoterMaterialSyncService.SetAnimationEnabled(mat, enabled);
+                }
+                else if (mat.HasProperty(TogglePropertyName))
+                {
+                    Undo.RecordObject(mat, "Toggle " + Title);
+                    mat.SetFloat(TogglePropertyName, enabled ? 1.0f : 0.0f);
+                    EditorUtility.SetDirty(mat);
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -84,56 +113,40 @@ namespace Is.Pig.WoterShoder.Editor
 
         public static void DrawCard(string stateKey, string title, bool defaultExpanded, Action drawBody)
         {
-            EnsureStyles();
-            bool expanded = GetExpanded(stateKey, defaultExpanded);
-            EditorGUILayout.Space(3.0f);
-
-            using (new EditorGUILayout.HorizontalScope(_headerBoxStyle))
+            if (DrawFoldoutHeader(stateKey, title, defaultExpanded, null) && drawBody != null)
             {
-                bool nextExpanded = EditorGUILayout.Foldout(expanded, title, toggleOnLabelClick: true, _foldoutTitleStyle);
-                if (nextExpanded != expanded)
-                {
-                    expanded = nextExpanded;
-                    SetExpanded(stateKey, expanded);
-                }
-            }
-
-            if (expanded && drawBody != null)
-            {
-                using (new EditorGUILayout.VerticalScope(_bodyBoxStyle))
-                {
-                    drawBody();
-                }
+                using (new EditorGUILayout.VerticalScope(_bodyBoxStyle)) drawBody();
             }
         }
 
         public static bool DrawToggleCard(string stateKey, string title, bool isEnabled, Action drawBody)
         {
-            EnsureStyles();
-            bool expanded = GetExpanded(stateKey, defaultExpanded: true);
             bool nextEnabled = isEnabled;
-            EditorGUILayout.Space(3.0f);
-
-            using (new EditorGUILayout.HorizontalScope(_headerBoxStyle))
+            bool expanded = DrawFoldoutHeader(stateKey, title, true, () =>
             {
                 nextEnabled = EditorGUILayout.Toggle(GUIContent.none, isEnabled, GUILayout.Width(18.0f));
-                bool nextExpanded = EditorGUILayout.Foldout(expanded, title, toggleOnLabelClick: true, _foldoutTitleStyle);
-                if (nextExpanded != expanded)
-                {
-                    expanded = nextExpanded;
-                    SetExpanded(stateKey, expanded);
-                }
-            }
+            });
 
             if (expanded && drawBody != null)
             {
-                using (new EditorGUILayout.VerticalScope(_bodyBoxStyle))
-                {
-                    drawBody();
-                }
+                using (new EditorGUILayout.VerticalScope(_bodyBoxStyle)) drawBody();
             }
 
             return nextEnabled;
+        }
+
+        private static bool DrawFoldoutHeader(string stateKey, string title, bool defaultOpen, Action drawPrefix)
+        {
+            EnsureStyles();
+            bool expanded = GetExpanded(stateKey, defaultOpen);
+            EditorGUILayout.Space(3.0f);
+            using (new EditorGUILayout.HorizontalScope(_headerBoxStyle))
+            {
+                if (drawPrefix != null) drawPrefix();
+                bool next = EditorGUILayout.Foldout(expanded, title, toggleOnLabelClick: true, _foldoutTitleStyle);
+                if (next != expanded) SetExpanded(stateKey, next);
+                return next;
+            }
         }
 
         public static bool DrawFeatureSections(
@@ -170,10 +183,8 @@ namespace Is.Pig.WoterShoder.Editor
             string stateKey,
             WoterFeatureSectionSpec spec)
         {
-            Material activeMat = editor.target as Material;
-            bool currentOn = WoterMaterialSyncService.IsAnimationEnabled(activeMat);
+            bool currentOn = spec.ReadToggle(editor.target as Material);
             bool bodyChanged = false;
-
             bool nextOn = DrawToggleCard(stateKey, spec.Title, currentOn, () =>
             {
                 using (new EditorGUI.DisabledScope(!currentOn))
@@ -185,12 +196,7 @@ namespace Is.Pig.WoterShoder.Editor
             });
 
             if (nextOn == currentOn) return bodyChanged;
-            for (int t = 0; t < editor.targets.Length; t++)
-            {
-                Material mat = editor.targets[t] as Material;
-                if (mat != null) WoterMaterialSyncService.SetAnimationEnabled(mat, nextOn);
-            }
-
+            spec.WriteToggle(editor.targets, nextOn);
             return true;
         }
 
