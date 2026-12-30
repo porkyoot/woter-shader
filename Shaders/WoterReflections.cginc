@@ -5,12 +5,10 @@
 
 // =============================================================================
 // WoterShoder Performance-First Reflection Pipeline (PC VR & Meta Quest)
-// Compile-time modes (#pragma shader_feature_local):
 //   1. _REFLECTIONMODE_PROBES (Default, fastest):
-//      Forward-only Box-Projected unity_SpecCube0 with per-pixel containment fade
-//      (works across all Unity Graphics Tiers without relying on UNITY_SPECCUBE_BOX_PROJECTION),
-//      plus strict blendWeight-guarded unity_SpecCube1 fallback so a single local probe
-//      never leaks infinite radiating beams onto distant open water.
+//      Forward-only Box-Projected unity_SpecCube0 with wide 32% smooth containment fade,
+//      horizon/floor hemisphere guards preventing dark underground probe seams, and
+//      strict blendWeight-guarded unity_SpecCube1 blending.
 //   2. _REFLECTIONMODE_FULLMIRROR (VRChat Planar Mirror Alone):
 //      0 cubemap taps; stereo VRChat planar mirror alone (with Scene View unbound-RT fallback).
 // =============================================================================
@@ -25,8 +23,7 @@ inline half3 EvaluateWoterAnalyticSky(half3 reflDir, half3 horizonRgb, half3 zen
     return lerp(horizonRgb, zenithRgb, skyElev);
 }
 
-// Per-pixel containment weight in [0, 1] for a finite Box-Projected Reflection Probe volume.
-// Unconditional on UNITY_SPECCUBE_BOX_PROJECTION so local probes are strictly bounded on all PC/Quest tiers.
+// Per-pixel containment weight in [0, 1] with wide soft feathering (0.68..1.00) to avoid box seams.
 inline half EvaluateWoterProbeContainment(
     float3 worldPos,
     float4 probePos,
@@ -39,13 +36,13 @@ inline half EvaluateWoterProbeContainment(
         float3 boxHalf = max(0.5f * (boxMax.xyz - boxMin.xyz), float3(0.05f, 0.05f, 0.05f));
         float3 rel = abs(worldPos - boxCenter) / boxHalf;
         float edgeRatio = max(rel.x, max(rel.y, rel.z));
-        return 1.0h - smoothstep(0.86h, 1.00h, (half)edgeRatio);
+        return 1.0h - smoothstep(0.68h, 1.00h, (half)edgeRatio);
     }
 
     return 1.0h;
 }
 
-// Forward-only slab-intersection Box Projection for finite indoor/shoreline Reflection Probes.
+// Forward-only slab-intersection Box Projection with horizon-floor guard (never dips into dark probe floor).
 inline float3 WoterBoxProjectDirection(
     float3 worldReflDir,
     float3 worldPos,
@@ -66,10 +63,28 @@ inline float3 WoterBoxProjectDirection(
         float3 rbmin = (boxMin.xyz - clampedPos) / nrdir;
         float3 rbminmax = (nrdir > 0.0f) ? rbmax : rbmin;
         float dist = max(min(min(rbminmax.x, rbminmax.y), rbminmax.z), 0.0f);
-        return (clampedPos + nrdir * dist) - probePos.xyz;
+        float3 hitVec = (clampedPos + nrdir * dist) - probePos.xyz;
+        // Clamp minimum elevation relative to probe center so water below probePos.y never samples dark floor/ground.
+        float horizLen = max(length(hitVec.xz), 0.01f);
+        hitVec.y = max(hitVec.y, horizLen * 0.04f);
+        return hitVec;
     }
 
     return worldReflDir;
+}
+
+inline half3 SanitizeProbeSample(
+    half3 decoded,
+    half3 analyticSky,
+    bool isLocal,
+    half sunElevationFactor,
+    out half validity)
+{
+    half lum = dot(decoded, half3(0.2126h, 0.7152h, 0.0722h));
+    validity = smoothstep(0.004h, 0.045h, lum);
+    half3 scaled = decoded * (isLocal ? 1.0h : sunElevationFactor);
+    // Soft ambient floor prevents dark cubemap edges/borders from punching black outlines into bright water.
+    return max(scaled, analyticSky * (isLocal ? 0.28h : 0.35h));
 }
 
 inline half3 SampleWoterProbeCubemaps(
@@ -81,8 +96,8 @@ inline half3 SampleWoterProbeCubemaps(
     half3 horizonFallback,
     half3 zenithFallback)
 {
-    // Prevent steep back-tilted wave facets from dipping into dark underground cubemap hemispheres.
-    half3 guardedDir = normalize(half3(reflDir.x, max(reflDir.y, -0.03h), reflDir.z));
+    // Lift grazing ripple reflection vectors strictly above horizon (+0.045) so cubemaps never sample dark ground.
+    half3 guardedDir = normalize(half3(reflDir.x, max(reflDir.y, 0.045h), reflDir.z));
     half3 analyticSky = EvaluateWoterAnalyticSky(guardedDir, horizonFallback, zenithFallback) * sunElevationFactor;
 
     #if defined(UNITY_PASS_FORWARDBASE)
@@ -95,7 +110,7 @@ inline half3 SampleWoterProbeCubemaps(
             : 1.0h;
 
         half3 probe0 = analyticSky;
-        bool hasValidProbe0 = false;
+        half valid0 = 0.0h;
         UNITY_BRANCH
         if (contain0 > 1e-3h)
         {
@@ -105,15 +120,10 @@ inline half3 SampleWoterProbeCubemaps(
             half4 raw0 = UNITY_SAMPLE_TEXCUBE_LOD(unity_SpecCube0, dir0, mip);
             half3 decoded0 = DecodeHDR(raw0, unity_SpecCube0_HDR);
             bool isLocal0 = unity_SpecCube0_ProbePosition.w > 0.0f;
-            if (dot(decoded0, half3(0.2126h, 0.7152h, 0.0722h)) > 1e-4h)
-            {
-                probe0 = decoded0 * (isLocal0 ? 1.0h : sunElevationFactor);
-                hasValidProbe0 = true;
-            }
+            probe0 = SanitizeProbeSample(decoded0, analyticSky, isLocal0, sunElevationFactor, valid0);
         }
 
-        // CRITICAL: Only sample unity_SpecCube1 when Unity actually bound a second probe (blendWeight < 0.999).
-        // Under ReflectionProbeUsage.BlendProbes with 1 probe, blendWeight == 1.0 and SpecCube1 is unbound/stale.
+        // Only sample unity_SpecCube1 when Unity actually bound a second probe (blendWeight < 0.999).
         half3 outsideFallback = analyticSky;
         half blendWeight = saturate((half)unity_SpecCube0_BoxMin.w);
         #if defined(UNITY_SPECCUBE_BLENDING)
@@ -132,16 +142,14 @@ inline half3 SampleWoterProbeCubemaps(
                     half4 raw1 = UNITY_SAMPLE_TEXCUBE_SAMPLER_LOD(unity_SpecCube1, unity_SpecCube0, dir1, mip);
                     half3 decoded1 = DecodeHDR(raw1, unity_SpecCube1_HDR);
                     bool isLocal1 = unity_SpecCube1_ProbePosition.w > 0.0f;
-                    if (dot(decoded1, half3(0.2126h, 0.7152h, 0.0722h)) > 1e-4h)
-                    {
-                        half3 probe1 = decoded1 * (isLocal1 ? 1.0h : sunElevationFactor);
-                        outsideFallback = lerp(outsideFallback, probe1, contain1);
-                    }
+                    half valid1;
+                    half3 probe1 = SanitizeProbeSample(decoded1, analyticSky, isLocal1, sunElevationFactor, valid1);
+                    outsideFallback = lerp(outsideFallback, probe1, contain1 * valid1);
                 }
             }
         #endif
 
-        half effectiveWeight0 = hasValidProbe0 ? (isLocalBox0 ? contain0 : blendWeight) : 0.0h;
+        half effectiveWeight0 = valid0 * (isLocalBox0 ? contain0 : blendWeight);
         return lerp(outsideFallback, probe0, effectiveWeight0);
     #else
         return analyticSky;
@@ -189,7 +197,6 @@ inline half3 EvaluateWoterReflection(
         half3 skyRemainder = EvaluateWoterAnalyticSky(reflDir, horizonFallback, zenithFallback)
                            * (sunElevationFactor * (1.0h - saturate(fullMirror.a)));
         return (fullMirror.rgb + skyRemainder) * reflectionIntensity;
-
     #else
         return SampleWoterProbeCubemaps(
             worldPos, reflDir, roughness, enableBoxProj, sunElevationFactor, horizonFallback, zenithFallback)

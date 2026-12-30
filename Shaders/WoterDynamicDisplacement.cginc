@@ -7,22 +7,29 @@
 //   R : dynamic world-space dh/dx slope
 //   G : dynamic world-space dh/dz slope
 //   B : dynamic wave elevation h in [-1, 1]
-//   A : analytical Laplacian caustic focus modulation (-kappa * Laplacian(h))
-// Compiled out at zero cost when _WOTER_DYNAMIC_DISPLACEMENT_ON is disabled.
+// Smooth 8.5% UV border feather guarantees zero sharp seams on walls, floors, or water edges.
 // =============================================================================
 
 sampler2D _WoterDynamicLut;
 float4 _WoterDynamicBounds; // (minX, minZ, invSizeX, invSizeZ)
 half _WoterDynamicFade;     // 0 when sleeping/uninitialized, 1 when active
 
-inline bool TryComputeWoterDynamicUv(float2 worldXz, out float2 poolUv)
+inline bool TryComputeWoterDynamicUv(float2 worldXz, out float2 poolUv, out half borderFade)
 {
     poolUv = (worldXz - _WoterDynamicBounds.xy) * _WoterDynamicBounds.zw;
-    return _WoterDynamicFade > 1e-4h
-        && _WoterDynamicBounds.z > 1e-6f
-        && _WoterDynamicBounds.w > 1e-6f
-        && poolUv.x >= 0.0f && poolUv.x <= 1.0f
-        && poolUv.y >= 0.0f && poolUv.y <= 1.0f;
+    borderFade = 0.0h;
+    if (_WoterDynamicFade <= 1e-4h
+        || _WoterDynamicBounds.z <= 1e-6f
+        || _WoterDynamicBounds.w <= 1e-6f
+        || poolUv.x <= 0.0f || poolUv.x >= 1.0f
+        || poolUv.y <= 0.0f || poolUv.y >= 1.0f)
+    {
+        return false;
+    }
+
+    float edgeDist = min(min(poolUv.x, 1.0f - poolUv.x), min(poolUv.y, 1.0f - poolUv.y));
+    borderFade = (half)smoothstep(0.0f, 0.085f, edgeDist);
+    return borderFade > 1e-4h;
 }
 
 // Fragment-stage 1-tap lookup of unified dynamic LUT overlay.
@@ -39,10 +46,11 @@ inline void SampleWoterDynamicLut(
 
     #if defined(_WOTER_DYNAMIC_DISPLACEMENT_ON)
         float2 poolUv;
-        if (strength > 1e-4h && TryComputeWoterDynamicUv(worldXz, poolUv))
+        half borderFade;
+        if (strength > 1e-4h && TryComputeWoterDynamicUv(worldXz, poolUv, borderFade))
         {
             half4 d = tex2D(_WoterDynamicLut, poolUv);
-            half scale = strength * _WoterDynamicFade;
+            half scale = strength * _WoterDynamicFade * borderFade;
             dynSlope = d.rg * scale;
             dynHeight = d.b * scale;
             // Analytical crest-focus caustic modulation derived directly from height & slope (0 extra RT pass!).
@@ -93,10 +101,11 @@ inline float SampleWoterDynamicVertexHeight(float2 worldXz, half vertexHeightSca
 {
     #if defined(_WOTER_DYNAMIC_DISPLACEMENT_ON)
         float2 poolUv;
-        if (vertexHeightScale > 1e-4h && TryComputeWoterDynamicUv(worldXz, poolUv))
+        half borderFade;
+        if (vertexHeightScale > 1e-4h && TryComputeWoterDynamicUv(worldXz, poolUv, borderFade))
         {
             float h = tex2Dlod(_WoterDynamicLut, float4(poolUv, 0.0f, 0.0f)).b;
-            return h * (float)(vertexHeightScale * _WoterDynamicFade);
+            return h * (float)(vertexHeightScale * _WoterDynamicFade * borderFade);
         }
     #endif
     return 0.0f;

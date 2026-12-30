@@ -36,10 +36,12 @@ namespace Is.Pig.WoterShoder.Editor
                 ReflectionProbe probe = probeTf != null ? probeTf.GetComponent<ReflectionProbe>() : null;
                 Transform fieldTf = existing.transform.Find(WoterDynamicWaveDemoBuilder.WaveFieldObjectName);
                 WoterDynamicWaveField field = fieldTf != null ? fieldTf.GetComponent<WoterDynamicWaveField>() : null;
+                Transform projTf = existing.transform.Find("IndoorPoolPavilion/IndoorPoolPatternProjector");
                 bool needsUpgrade = field == null
                     || field.Resolution != 96
                     || field.GetComponent<WoterAvatarWakeTracker>() == null
                     || field.GetComponent<WoterRealtimeSunShadowMap>() == null
+                    || (projTf != null && projTf.localScale.x > 10.6f)
                     || (probe != null && probe.size.x > 12.0f);
                 if (!needsUpgrade) return;
                 PopulateActiveScene(saveScene: true);

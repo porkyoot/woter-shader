@@ -115,6 +115,53 @@ Shader "Etoile/WoterShoder/UnderwaterCaustics"
             }
             ENDCG
         }
+
+        // Writes opaque floor/deck/ramp depth into _CameraDepthTexture and casts proper shadows,
+        // preventing depth-volume projectors behind walls or decks from bleeding through.
+        Pass
+        {
+            Name "SHADOW_CASTER"
+            Tags { "LightMode" = "ShadowCaster" }
+
+            ZWrite On
+            ZTest LEqual
+
+            CGPROGRAM
+            #pragma vertex vertShadow
+            #pragma fragment fragShadow
+            #pragma multi_compile_shadowcaster
+            #pragma multi_compile_instancing
+            #include "UnityCG.cginc"
+
+            struct ShadowAppdata
+            {
+                float4 vertex : POSITION;
+                float3 normal : NORMAL;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct ShadowV2f
+            {
+                V2F_SHADOW_CASTER;
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            ShadowV2f vertShadow(ShadowAppdata v)
+            {
+                ShadowV2f o;
+                UNITY_SETUP_INSTANCE_ID(v);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+                TRANSFER_SHADOW_CASTER_NORMALOFFSET(o)
+                return o;
+            }
+
+            float4 fragShadow(ShadowV2f i) : SV_Target
+            {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
+                SHADOW_CASTER_FRAGMENT(i)
+            }
+            ENDCG
+        }
     }
 
     CustomEditor "Is.Pig.WoterShoder.Editor.WoterCausticFloorShaderGui"

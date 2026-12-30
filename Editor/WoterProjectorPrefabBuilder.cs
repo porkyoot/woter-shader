@@ -120,7 +120,7 @@ namespace Is.Pig.WoterShoder.Editor
             mat.EnableKeyword(isOverlay ? SurfaceOverlayKeyword : DepthVolumeKeyword);
 
             if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", isOverlay ? (float)CullMode.Back : (float)CullMode.Front);
-            if (mat.HasProperty("_ZTest")) mat.SetFloat("_ZTest", isOverlay ? (float)CompareFunction.LessEqual : (float)CompareFunction.Always);
+            if (mat.HasProperty("_ZTest")) mat.SetFloat("_ZTest", isOverlay ? (float)CompareFunction.LessEqual : (float)CompareFunction.GreaterEqual);
             EditorUtility.SetDirty(mat);
         }
 
@@ -183,8 +183,8 @@ namespace Is.Pig.WoterShoder.Editor
                 GameObject projInst = PrefabUtility.InstantiatePrefab(projPrefab, pavilion.transform) as GameObject;
                 if (projInst == null) projInst = UnityEngine.Object.Instantiate(projPrefab, pavilion.transform);
                 projInst.name = "IndoorPoolPatternProjector";
-                projInst.transform.localPosition = new Vector3(0.0f, 2.25f, 10.5f);
-                projInst.transform.localScale = new Vector3(11.2f, 4.9f, 9.0f);
+                projInst.transform.localPosition = new Vector3(0.0f, 2.04f, 10.44f);
+                projInst.transform.localScale = new Vector3(10.32f, 4.34f, 8.04f);
             }
 
             Transform probeTf = parent != null ? parent.Find(WoterVrcMirrorConfigurator.ProbeChildName) : null;

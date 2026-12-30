@@ -43,7 +43,7 @@ Shader "Etoile/WoterShoder/WallAndCeilingLightProjector"
 
         [Header(Advanced Rendering and Instancing)]
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Face Culling (Front = Room Box)", Float) = 1
-        [Enum(UnityEngine.Rendering.CompareFunction)] _ZTest ("Depth Test (Always = Room Box)", Float) = 8
+        [Enum(UnityEngine.Rendering.CompareFunction)] _ZTest ("Depth Test (GEqual = Room Box)", Float) = 6
 
         [HideInInspector] _SyncWithCompanion ("Auto-Sync With Surface Material", Float) = 1
         [HideInInspector] _CompanionGuidA ("Companion Asset GUID Low", Vector) = (0, 0, 0, 0)

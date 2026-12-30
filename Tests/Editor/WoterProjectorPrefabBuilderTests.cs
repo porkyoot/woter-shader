@@ -33,7 +33,7 @@ namespace Is.Pig.WoterShoder.Tests.Editor
 
             WoterProjectorPrefabBuilder.SetProjectorMode(projMat, WoterProjectorMode.DepthVolume);
             Assert.AreEqual((float)CullMode.Front, projMat.GetFloat("_Cull"), 1e-4f);
-            Assert.AreEqual((float)CompareFunction.Always, projMat.GetFloat("_ZTest"), 1e-4f);
+            Assert.AreEqual((float)CompareFunction.GreaterEqual, projMat.GetFloat("_ZTest"), 1e-4f);
         }
     }
 }

@@ -37,25 +37,29 @@ struct WoterShadowSample
     bool hasBakedSunDir;
 };
 
-// 4-tap diamond PCF lookup into the dirty-tracked 256x256 orthographic linear sun depth map.
+// Smooth bilinear-interpolated 4-tap PCF lookup into the dirty-tracked 256x256 orthographic sun depth map.
 inline half SampleWoterRealtimeWorldShadow(float3 worldPos)
 {
     if (_WoterRealtimeShadowActive < 0.5h) return 1.0h;
 
     float3 sc = mul(_WoterWorldToSunShadow, float4(worldPos, 1.0f)).xyz;
     float2 edge = min(sc.xy, 1.0f - sc.xy);
-    float borderFade = smoothstep(0.0f, 0.04f, min(edge.x, edge.y));
+    float borderFade = smoothstep(0.0f, 0.06f, min(edge.x, edge.y));
     if (borderFade <= 1e-4f || sc.z <= 0.0f || sc.z >= 0.995f) return 1.0h;
 
-    float bias = 0.0045f;
-    float testZ = sc.z - bias;
-    float2 stepUv = _WoterRealtimeShadowTex_TexelSize.xy * 0.85f;
+    float testZ = sc.z - 0.0055f;
+    float2 texSize = max(_WoterRealtimeShadowTex_TexelSize.zw, float2(64.0f, 64.0f));
+    float2 texelPos = sc.xy * texSize - 0.5f;
+    float2 f = frac(texelPos);
+    float2 baseUv = (floor(texelPos) + 0.5f) * _WoterRealtimeShadowTex_TexelSize.xy;
+    float2 stepUv = _WoterRealtimeShadowTex_TexelSize.xy;
 
-    half s0 = tex2Dlod(_WoterRealtimeShadowTex, float4(sc.xy + float2( stepUv.x, 0.0f), 0.0f, 0.0f)).r >= testZ ? 1.0h : 0.0h;
-    half s1 = tex2Dlod(_WoterRealtimeShadowTex, float4(sc.xy + float2(-stepUv.x, 0.0f), 0.0f, 0.0f)).r >= testZ ? 1.0h : 0.0h;
-    half s2 = tex2Dlod(_WoterRealtimeShadowTex, float4(sc.xy + float2(0.0f,  stepUv.y), 0.0f, 0.0f)).r >= testZ ? 1.0h : 0.0h;
-    half s3 = tex2Dlod(_WoterRealtimeShadowTex, float4(sc.xy + float2(0.0f, -stepUv.y), 0.0f, 0.0f)).r >= testZ ? 1.0h : 0.0h;
-    half rawVis = (s0 + s1 + s2 + s3) * 0.25h;
+    half s00 = tex2Dlod(_WoterRealtimeShadowTex, float4(baseUv, 0.0f, 0.0f)).r >= testZ ? 1.0h : 0.0h;
+    half s10 = tex2Dlod(_WoterRealtimeShadowTex, float4(baseUv + float2(stepUv.x, 0.0f), 0.0f, 0.0f)).r >= testZ ? 1.0h : 0.0h;
+    half s01 = tex2Dlod(_WoterRealtimeShadowTex, float4(baseUv + float2(0.0f, stepUv.y), 0.0f, 0.0f)).r >= testZ ? 1.0h : 0.0h;
+    half s11 = tex2Dlod(_WoterRealtimeShadowTex, float4(baseUv + stepUv, 0.0f, 0.0f)).r >= testZ ? 1.0h : 0.0h;
+
+    half rawVis = lerp(lerp(s00, s10, (half)f.x), lerp(s01, s11, (half)f.x), (half)f.y);
     return lerp(1.0h, rawVis, (half)borderFade);
 }
 

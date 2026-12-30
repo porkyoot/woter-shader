@@ -176,6 +176,14 @@ half4 WoterProjectorFrag(WoterProjectorV2f i) : SV_Target
 
         float3 rawN = normalize(cross(ddy(surfWorldPos), ddx(surfWorldPos)) + float3(1e-6f, 1e-6f, 1e-6f));
         surfNormal = (half3)(dot(rawN, ray) > 0.0f ? -rawN : rawN);
+
+        // Suppress exterior wall faces & roof tops near the projector shell that face AWAY from the pool interior.
+        float3 localN = normalize(mul((float3x3)unity_WorldToObject, (float3)surfNormal) + float3(1e-6f, 1e-6f, 1e-6f));
+        float shellMax = max(abs(localPos.x), max(abs(localPos.z), max(localPos.y, 0.0f)));
+        half shellFactor = (half)smoothstep(0.30f, 0.44f, shellMax);
+        float3 radialOut = normalize(float3(localPos.x, max(localPos.y, 0.0f), localPos.z) + float3(1e-5f, 1e-5f, 1e-5f));
+        half outwardFacing = (half)smoothstep(0.12f, 0.42f, dot(localN, radialOut));
+        boxMask *= (1.0h - shellFactor * outwardFacing);
     #endif
 
     float heightAboveWater = surfWorldPos.y - _WaterSurfaceY;
