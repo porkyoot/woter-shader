@@ -76,7 +76,10 @@
 
 ## Quick Start (Unity 2022.3+ / VRChat Worlds)
 
-1. **Install via VPM / ALCOM** (or add `is.pig.woter-shoder` to your project's `Packages/`).
+1. **Install via ALCOM / VRChat Creator Companion (VPM)**:
+   - Add the VPM repository URL: `https://porkyoot.github.io/woter-shader/index.json`
+   - Or open the [1-Click ALCOM / VCC Listing Page](https://porkyoot.github.io/woter-shader/)
+   - Or download the latest `.unitypackage` directly from [GitHub Releases](https://github.com/porkyoot/woter-shader/releases/latest) for non-VPM Unity projects.
 2. **One-Click Demo Scene**: Open `Tools > WoterShoder > Populate Walkable Water Showcase in Active Scene` to spawn a complete pool, indoor pavilion, dynamic wake field, sun shadow map, and mounted wall control panel.
 3. **Drop-In Prefabs**:
    - Place [WoterBodyPlane.prefab](Prefabs/WoterBodyPlane.prefab) at your desired waterline height.

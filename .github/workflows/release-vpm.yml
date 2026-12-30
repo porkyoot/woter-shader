@@ -1,0 +1,95 @@
+name: Release VPM & UnityPackage
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (defaults to package.json version)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-vpm-pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - name: Checkout repository with Git LFS assets
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          lfs: true
+          persist-credentials: false
+
+      - name: Resolve release version
+        id: meta
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          if [ -n "$INPUT_VERSION" ]; then
+            ver="${INPUT_VERSION#v}"
+          elif [ "$REF_TYPE" = "tag" ]; then
+            ver="${REF_NAME#v}"
+          else
+            ver="$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')"
+          fi
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+
+      - name: Build VPM zip, unitypackage, and VPM index.json
+        env:
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+          REPO_SLUG: ${{ github.repository }}
+        run: |
+          python3 .github/scripts/build_release_artifacts.py \
+            --version "$RELEASE_VERSION" \
+            --repo "$REPO_SLUG" \
+            --out dist
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          tag="v${RELEASE_VERSION}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/*.zip dist/*.unitypackage --clobber
+          else
+            gh release create "$tag" dist/*.zip dist/*.unitypackage \
+              --title "WoterShoder ${tag}" \
+              --notes "Automated VPM package (\`.zip\`) and Unity package (\`.unitypackage\`) release for WoterShoder ${tag}."
+          fi
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+
+      - name: Upload VPM repository site artifact
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+        with:
+          path: dist/site
+
+  deploy-vpm-pages:
+    needs: build-and-release
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy VPM index.json to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
