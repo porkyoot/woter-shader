@@ -159,5 +159,26 @@ namespace Is.Pig.WoterShoder.Editor
             WirePigUiControlEvent(s.AutoFpsSwitch, adapter, "onToggleEvent", "OnAutoFpsToggled");
             WirePigUiControlEvent(s.ResetButton, adapter, "customEventName", "OnResetPressed");
         }
+
+        public static void BindSceneObjectTargets(GameObject controlInst, Transform showcaseRoot, GameObject projectorObj)
+        {
+            Transform fieldTf = showcaseRoot != null ? showcaseRoot.Find(WoterDynamicWaveDemoBuilder.WaveFieldObjectName) : null;
+            WoterAdaptiveQualityController fallback = controlInst.GetComponent<WoterAdaptiveQualityController>();
+            if (fallback != null && projectorObj != null)
+            {
+                SetField(fallback, "_projectorObject", projectorObj);
+                if (fieldTf != null)
+                {
+                    SetField(fallback, "_dynamicWaveField", fieldTf.GetComponent<WoterDynamicWaveField>());
+                    SetField(fallback, "_realtimeShadowMap", fieldTf.GetComponent<WoterRealtimeSunShadowMap>());
+                }
+            }
+
+            Type fineType = Type.GetType(FineControlsTypeName);
+            Component fineUdon = fineType != null ? controlInst.GetComponent(fineType) : null;
+            if (fineUdon == null) return;
+            if (projectorObj != null) SetObjectArray(fineUdon, "projectorObjects", new UnityEngine.Object[] { projectorObj });
+            if (fieldTf != null) SetObjectArray(fineUdon, "dynamicWaveObjects", new UnityEngine.Object[] { fieldTf.gameObject });
+        }
     }
 }

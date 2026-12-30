@@ -37,12 +37,12 @@ namespace Is.Pig.WoterShoder.Editor
                 Transform fieldTf = existing.transform.Find(WoterDynamicWaveDemoBuilder.WaveFieldObjectName);
                 WoterDynamicWaveField field = fieldTf != null ? fieldTf.GetComponent<WoterDynamicWaveField>() : null;
                 Transform projTf = existing.transform.Find("IndoorPoolPavilion/IndoorPoolPatternProjector");
-                Transform consoleTf = existing.transform.Find("WoterControlConsole");
+                Transform panelTf = existing.transform.Find("WoterWallControlPanel");
                 bool needsUpgrade = field == null
                     || field.Resolution != 96
                     || field.GetComponent<WoterAvatarWakeTracker>() == null
                     || field.GetComponent<WoterRealtimeSunShadowMap>() == null
-                    || consoleTf == null
+                    || panelTf == null
                     || (projTf != null && projTf.localScale.x > 10.6f)
                     || (probe != null && probe.size.x > 12.0f);
                 if (!needsUpgrade) return;
@@ -110,7 +110,8 @@ namespace Is.Pig.WoterShoder.Editor
             GameObject pavilion = WoterProjectorPrefabBuilder.SpawnIndoorPoolPavilion(root.transform, pkgRoot, pavilionStone);
             WoterDynamicWaveDemoBuilder.SpawnShowcaseWaveSystem(root.transform, WaterLevelY, saveScene);
             Transform projObjTf = pavilion.transform.Find("IndoorPoolPatternProjector");
-            WoterPigUiConsoleBuilder.SpawnSceneConsole(root.transform, pkgRoot, projObjTf != null ? projObjTf.gameObject : null);
+            GameObject projObj = projObjTf != null ? projObjTf.gameObject : null;
+            WoterWallPanelBuilder.SpawnMountedWallPanel(root.transform, pkgRoot, projObj);
             WoterEnvironmentColorBaker.AutoRefreshIfEnvironmentChanged(waterMat);
 
             Scene active = SceneManager.GetActiveScene();

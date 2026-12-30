@@ -5,7 +5,8 @@
     "UdonSharp.Runtime",
     "VRC.SDKBase",
     "VRC.SDK3",
-    "VRC.Udon"
+    "VRC.Udon",
+    "UnityEngine.UI"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

@@ -88,9 +88,9 @@ Material:
     - _BakedShadowBounds: {r: 0, g: 0, b: 0, a: 0}
     - _CompanionGuidA: {r: 4709, g: 45470, b: 23903, a: 30012}
     - _CompanionGuidB: {r: 18762, g: 50903, b: 5984, a: 64988}
-    - _CrestScatterColor: {r: 0.10120135, g: 0.5182211, b: 0.5734697, a: 1}
-    - _DownColor: {r: 0.037437852, g: 0.27750227, b: 0.38281333, a: 0.2}
-    - _HorizonSkyColor: {r: 0.6236518, g: 0.70098066, b: 0.78743875, a: 1}
-    - _OutColor: {r: 0.07146463, g: 0.27454078, b: 0.48385957, a: 0.9}
-    - _ZenithSkyColor: {r: 0.3315563, g: 0.4188112, b: 0.5615806, a: 1}
+    - _CrestScatterColor: {r: 0.09245124, g: 0.47457, b: 0.5328684, a: 1}
+    - _DownColor: {r: 0.031088112, g: 0.23645177, b: 0.3505523, a: 0.2}
+    - _HorizonSkyColor: {r: 0.50845593, g: 0.6174022, b: 0.8107233, a: 1}
+    - _OutColor: {r: 0.057608254, g: 0.22939745, b: 0.44308305, a: 0.9}
+    - _ZenithSkyColor: {r: 0.16709557, g: 0.238358, b: 0.38903183, a: 1}
   m_BuildTextureStacks: []

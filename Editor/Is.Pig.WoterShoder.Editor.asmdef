@@ -2,7 +2,8 @@
   "name": "Is.Pig.WoterShoder.Editor",
   "rootNamespace": "Is.Pig.WoterShoder.Editor",
   "references": [
-    "Is.Pig.WoterShoder.Runtime"
+    "Is.Pig.WoterShoder.Runtime",
+    "UnityEngine.UI"
   ],
   "includePlatforms": [
     "Editor"

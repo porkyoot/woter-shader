@@ -68,7 +68,7 @@ Material:
     - _ZTest: 7
     m_Colors:
     - _BakedShadowBounds: {r: 0, g: 0, b: 0, a: 0}
-    - _CausticColor: {r: 0.6125546, g: 0.90827686, b: 0.9753279, a: 1}
+    - _CausticColor: {r: 0.5698884, g: 0.8468354, b: 0.921121, a: 1}
     - _CompanionGuidA: {r: 29998, g: 12307, b: 9258, a: 45452}
     - _CompanionGuidB: {r: 27518, g: 1773, b: 2481, a: 27954}
   m_BuildTextureStacks: []

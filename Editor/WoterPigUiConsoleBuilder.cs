@@ -46,30 +46,16 @@ namespace Is.Pig.WoterShoder.Editor
                 ? skinOverride
                 : WoterPigUiSkinUtility.LoadOrCreateDefaultSkin(pkgRoot);
 
-            GameObject root = new GameObject("WoterControlConsole");
-            try
-            {
-                Transform deck = SpawnConsoleFrame(root.transform, skin);
-                WoterConsoleControlSlots slots = PopulateControlDeck(deck, skin);
-                AttachAndWireControllers(root, pkgRoot, slots);
-                WoterPigUiSkinUtility.ApplySkinToConsole(root, skin);
-
-                string prefabPath = pkgRoot + "/Prefabs/" + ConsolePrefabFileName;
-                string dir = Path.GetDirectoryName(prefabPath);
-                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Directory.CreateDirectory(dir);
-
-                GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, prefabPath, out bool ok);
-                if (!ok || saved == null)
+            return WoterPigUiSkinUtility.SaveControlPrefab(
+                pkgRoot + "/Prefabs/" + ConsolePrefabFileName,
+                "WoterControlConsole",
+                root =>
                 {
-                    throw new InvalidOperationException("Failed to save WoterControlConsole prefab at " + prefabPath);
-                }
-
-                return saved;
-            }
-            finally
-            {
-                UnityEngine.Object.DestroyImmediate(root);
-            }
+                    Transform deck = SpawnConsoleFrame(root.transform, skin);
+                    WoterConsoleControlSlots slots = PopulateControlDeck(deck, skin);
+                    AttachAndWireControllers(root, pkgRoot, slots);
+                    WoterPigUiSkinUtility.ApplySkinToConsole(root, skin);
+                });
         }
 
         public static GameObject SpawnSceneConsole(Transform parent, string pkgRoot, GameObject projectorObj)
@@ -86,7 +72,7 @@ namespace Is.Pig.WoterShoder.Editor
             inst.transform.localPosition = new Vector3(-2.65f, 0.0f, -1.35f);
             inst.transform.localRotation = Quaternion.Euler(0.0f, 24.0f, 0.0f);
 
-            BindSceneObjectTargets(inst, parent, projectorObj);
+            WoterPigUiUdonBinder.BindSceneObjectTargets(inst, parent, projectorObj);
             return inst;
         }
 
@@ -185,27 +171,6 @@ namespace Is.Pig.WoterShoder.Editor
 
             if (!WoterPigUiUdonBinder.IsOptionalPigUiAvailable()) return;
             WoterPigUiUdonBinder.WireOptionalPigUiAdapter(root, qualityUdon, fineUdon, s);
-        }
-
-        private static void BindSceneObjectTargets(GameObject consoleInst, Transform showcaseRoot, GameObject projectorObj)
-        {
-            Transform fieldTf = showcaseRoot != null ? showcaseRoot.Find(WoterDynamicWaveDemoBuilder.WaveFieldObjectName) : null;
-            WoterAdaptiveQualityController fallback = consoleInst.GetComponent<WoterAdaptiveQualityController>();
-            if (fallback != null && projectorObj != null)
-            {
-                WoterPigUiUdonBinder.SetField(fallback, "_projectorObject", projectorObj);
-                if (fieldTf != null)
-                {
-                    WoterPigUiUdonBinder.SetField(fallback, "_dynamicWaveField", fieldTf.GetComponent<WoterDynamicWaveField>());
-                    WoterPigUiUdonBinder.SetField(fallback, "_realtimeShadowMap", fieldTf.GetComponent<WoterRealtimeSunShadowMap>());
-                }
-            }
-
-            Type fineType = Type.GetType(WoterPigUiUdonBinder.FineControlsTypeName);
-            Component fineUdon = fineType != null ? consoleInst.GetComponent(fineType) : null;
-            if (fineUdon == null) return;
-            if (projectorObj != null) WoterPigUiUdonBinder.SetObjectArray(fineUdon, "projectorObjects", new UnityEngine.Object[] { projectorObj });
-            if (fieldTf != null) WoterPigUiUdonBinder.SetObjectArray(fineUdon, "dynamicWaveObjects", new UnityEngine.Object[] { fieldTf.gameObject });
         }
 
         private static GameObject SpawnAtom(GameObject prefab, Transform parent, string name, Vector3 localPos)

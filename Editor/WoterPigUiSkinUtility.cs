@@ -22,6 +22,29 @@ namespace Is.Pig.WoterShoder.Editor
             ApplySkinToConsole(active, skin);
         }
 
+        public static GameObject SaveControlPrefab(string prefabPath, string rootName, Action<GameObject> buildContents)
+        {
+            GameObject root = new GameObject(rootName);
+            try
+            {
+                buildContents(root);
+                string dir = Path.GetDirectoryName(prefabPath);
+                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Directory.CreateDirectory(dir);
+
+                GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, prefabPath, out bool ok);
+                if (!ok || saved == null)
+                {
+                    throw new InvalidOperationException("Failed to save control prefab at " + prefabPath);
+                }
+
+                return saved;
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+            }
+        }
+
         public static WoterControlSkinProfile LoadOrCreateDefaultSkin(string pkgRoot)
         {
             string assetPath = pkgRoot + "/Materials/" + DefaultSkinFileName;
