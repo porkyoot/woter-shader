@@ -12,8 +12,8 @@ namespace Is.Pig.WoterShoder
     }
 
     /// <summary>
-    /// Owns the ping-pong RGHalf wave-state RenderTextures and pre-derived ARGBHalf unified dynamic LUT
-    /// dispatched by WoterDynamicWaveField using Hidden/WoterShoder/DynamicWaveSim.
+    /// Owns the single-pass ping-pong ARGBHalf wave-state & unified LUT RenderTextures
+    /// (R=dh/dx, G=dh/dz, B=hCurr, A=hPrev): 1 Graphics.Blit per step, 2 RTs total.
     /// </summary>
     public sealed class WoterDynamicWaveGpuBuffers
     {
@@ -21,7 +21,6 @@ namespace Is.Pig.WoterShoder
         private static readonly int PropagationId = Shader.PropertyToID("_WavePropagation");
         private static readonly int DampingId = Shader.PropertyToID("_WaveDamping");
         private static readonly int EdgeBounceId = Shader.PropertyToID("_EdgeBounce");
-        private static readonly int CausticScaleId = Shader.PropertyToID("_CausticFocusScale");
         private static readonly int SlopeScaleId = Shader.PropertyToID("_SlopeScale");
         private static readonly int WakeCountId = Shader.PropertyToID("_WoterWakeCount");
         private static readonly int WakeSegsId = Shader.PropertyToID("_WoterWakeSegs");
@@ -29,10 +28,9 @@ namespace Is.Pig.WoterShoder
 
         private RenderTexture _stateA;
         private RenderTexture _stateB;
-        private RenderTexture _dynamicLut;
         private Material _simMaterial;
 
-        public RenderTexture DynamicLutTexture => _dynamicLut;
+        public RenderTexture DynamicLutTexture => _stateA;
         public int TotalBlitDispatches { get; private set; }
 
         public bool EnsureAllocated(int resolution)
@@ -45,9 +43,8 @@ namespace Is.Pig.WoterShoder
             if (simShader == null) return false;
 
             _simMaterial = new Material(simShader) { hideFlags = HideFlags.HideAndDontSave };
-            _stateA = CreateSimRt(res, RenderTextureFormat.RGHalf);
-            _stateB = CreateSimRt(res, RenderTextureFormat.RGHalf);
-            _dynamicLut = CreateSimRt(res, RenderTextureFormat.ARGBHalf);
+            _stateA = CreateSimRt(res);
+            _stateB = CreateSimRt(res);
             ClearAll();
             return true;
         }
@@ -59,7 +56,6 @@ namespace Is.Pig.WoterShoder
             _simMaterial.SetFloat(PropagationId, input.Params.PropagationSpeedSq);
             _simMaterial.SetFloat(DampingId, input.Params.Damping);
             _simMaterial.SetFloat(EdgeBounceId, input.Params.EdgeBounce);
-            _simMaterial.SetFloat(CausticScaleId, input.Params.CausticFocusScale);
             _simMaterial.SetFloat(SlopeScaleId, input.SlopeScale);
             _simMaterial.SetInt(WakeCountId, input.WakeCount);
             _simMaterial.SetVectorArray(WakeSegsId, input.Segments);
@@ -70,24 +66,19 @@ namespace Is.Pig.WoterShoder
             RenderTexture swap = _stateA;
             _stateA = _stateB;
             _stateB = swap;
-
-            _simMaterial.SetTexture(MainTexId, _stateA);
-            Graphics.Blit(_stateA, _dynamicLut, _simMaterial, 1);
-            TotalBlitDispatches += 2;
+            TotalBlitDispatches++;
         }
 
         public void ClearAll()
         {
             ClearRt(_stateA);
             ClearRt(_stateB);
-            ClearRt(_dynamicLut);
         }
 
         public void Release()
         {
             ReleaseRt(ref _stateA);
             ReleaseRt(ref _stateB);
-            ReleaseRt(ref _dynamicLut);
             if (_simMaterial != null)
             {
                 if (Application.isPlaying) Object.Destroy(_simMaterial);
@@ -96,9 +87,9 @@ namespace Is.Pig.WoterShoder
             }
         }
 
-        private static RenderTexture CreateSimRt(int size, RenderTextureFormat format)
+        private static RenderTexture CreateSimRt(int size)
         {
-            RenderTexture rt = new RenderTexture(size, size, 0, format, RenderTextureReadWrite.Linear)
+            RenderTexture rt = new RenderTexture(size, size, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear)
             {
                 wrapMode = TextureWrapMode.Clamp,
                 filterMode = FilterMode.Bilinear,

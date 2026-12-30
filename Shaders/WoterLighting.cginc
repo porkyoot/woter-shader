@@ -60,12 +60,9 @@ inline void EvaluateWoterBakedGi(
     #endif
 }
 
-// Evaluates direct light response:
-//   - 3D wave-slope directional diffuse contrast (visible from all camera angles, incl. straight down)
-//   - Backlit wave-crest turquoise subsurface forward scattering
-//   - Broad circumsolar Mie sky-reflection lobe on grazing wave facets
-//   - Crisp FP32 GGX microfacet specular glitter column with Kaplanyan geometric AA
-inline half4 EvaluateWoterDirectLight(
+// Evaluates direct light in a SINGLE pass, outputting diffuse/SSS body light and specular/Mie glint separately
+// (eliminates duplicate EvaluateWoterDirectLight calls and replaces pow() transcendentals with fast multiplies).
+inline half4 EvaluateWoterDirectLightSplit(
     WoterSurfaceInput s,
     float3 lightDir,
     half3 lightColor,
@@ -73,8 +70,10 @@ inline half4 EvaluateWoterDirectLight(
     half3 crestRgb,
     half crestStrength,
     half glintIntensity,
-    half roughness)
+    half roughness,
+    out half3 outGlintRgb)
 {
+    outGlintRgb = half3(0.0h, 0.0h, 0.0h);
     half lightLum = dot(lightColor, half3(0.2126h, 0.7152h, 0.0722h));
     if (lightLum <= 1e-5h)
     {
@@ -84,14 +83,13 @@ inline half4 EvaluateWoterDirectLight(
     half3 l = (half3)lightDir;
     half aboveHorizon = smoothstep(-0.08h, 0.12h, l.y);
 
-    // Per-wave slope shading against 3D light azimuth/elevation.
     half rawSlopeDot = dot(s.normal, l);
     half rawGeomDot = dot(s.geomNormal, l);
     half slopeShade = saturate(rawSlopeDot * 0.70h + 0.30h);
     half slopeDelta = (rawSlopeDot - rawGeomDot) * 1.35h;
 
-    // Backlit subsurface turquoise glow through wave crests.
-    half backScatter = pow(saturate(dot(s.viewDir, -l + s.normal * 0.55h)), 3.0h);
+    half bs = saturate(dot(s.viewDir, -l + s.normal * 0.55h));
+    half backScatter = bs * bs * bs;
     half crestMask = smoothstep(0.32h, 0.92h, s.waveHeight);
     half sssFactor = (backScatter * 0.75h + crestMask * saturate(slopeShade + slopeDelta) * 0.55h) * crestStrength;
 
@@ -99,13 +97,12 @@ inline half4 EvaluateWoterDirectLight(
                         * lightColor * aboveHorizon;
 
     half specAlpha = 0.0h;
-    half3 reflAndGlint = half3(0.0h, 0.0h, 0.0h);
     if (s.frontFace)
     {
-        // Broad circumsolar Mie sky glow reflected by wave facets oriented toward the light's azimuth.
         half3 reflDir = reflect(-s.viewDir, s.normal);
-        half mieAlign = saturate(dot(reflDir, l));
-        half mieGlow = pow(mieAlign, 5.0h) * s.fresnel * 0.38h * aboveHorizon;
+        half mie = saturate(dot(reflDir, l));
+        half mie2 = mie * mie;
+        half mieGlow = (mie2 * mie2 * mie) * s.fresnel * 0.38h * aboveHorizon;
 
         half ggxGlint = 0.0h;
         if (glintIntensity > 0.001h && aboveHorizon > 0.001h)
@@ -118,10 +115,10 @@ inline half4 EvaluateWoterDirectLight(
             specAlpha = saturate(spec * 0.38h);
         }
 
-        reflAndGlint = (mieGlow + ggxGlint) * lightColor;
+        outGlintRgb = (mieGlow + ggxGlint) * lightColor;
     }
 
-    return half4(diffuseAndSss + reflAndGlint, specAlpha);
+    return half4(diffuseAndSss, specAlpha);
 }
 
 // Underwater looking-up direct light solver (~12 ALU ops, 0 texture taps, 0 cost when above water):
@@ -160,7 +157,9 @@ inline half4 EvaluateWoterUnderwaterLight(
     float3 refractedDown = refract(-normalize(lightDir), (float3)upNormal, (float)rcpWaterIor);
     float cosBeam = saturate(dot((float3)s.viewDir, -refractedDown));
 
-    half mieTransmit = pow((half)cosBeam, 7.0h) * 0.42h * transmittance * aboveHorizon;
+    half cb = (half)cosBeam;
+    half cb2 = cb * cb;
+    half mieTransmit = (cb2 * cb2 * cb2 * cb) * 0.42h * transmittance * aboveHorizon;
     half ggxTransmit = 0.0h;
     half glintAlpha = 0.0h;
 

@@ -36,7 +36,12 @@ inline half3 SampleFloorAlbedoAndAbsorption(float3 worldPos, out float submergen
     return albedo * absorbed;
 }
 
-inline half3 SampleProjectedCaustics(float3 worldPos, half3 worldNormal, float3 lightDir, float submergence)
+inline half3 SampleProjectedCaustics(
+    float3 worldPos,
+    half3 worldNormal,
+    float3 lightDir,
+    float submergence,
+    WoterCausticWaveFrame waveFrame)
 {
     float eta = 1.0f / max((float)_WaterIOR, 1.01f);
     float2 refractedXz = lightDir.xz * eta;
@@ -45,15 +50,14 @@ inline half3 SampleProjectedCaustics(float3 worldPos, half3 worldNormal, float3 
 
     float2 sunHorizontal = normalize(lightDir.xz + float2(1e-4f, 1e-4f));
     float2 rayProjXz = worldPos.xz + (refractedXz / refractedY) * submergence;
-    float timeSec = _Time.y + _AnimTimeOffset;
     half effectiveIntensity = _CausticIntensity * clamp(_RippleStrength, 0.0h, 1.5h);
 
     half dynCausticMod = ApplyWoterDynamicCaustics(
         rayProjXz, _DynamicWaveStrength, (half)min(submergence * 0.42f, 0.85f), rayProjXz);
 
-    half3 caustic = SampleAnimatedFloorCaustics(
-        _DistortionLUT, rayProjXz, _WaveTiling, timeSec, _WaveSpeed, _BasinDepth,
-        _WindAngleDeg, _EnableWind, sunHorizontal, _LutMaxSlope, _LutMaxCaustic, effectiveIntensity, _ChromaticDispersion);
+    half3 caustic = SampleAnimatedFloorCausticsFast(
+        _DistortionLUT, rayProjXz, _WaveTiling, waveFrame, _WaveSpeed,
+        _EnableWind, sunHorizontal, _LutMaxSlope, _LutMaxCaustic, effectiveIntensity, _ChromaticDispersion);
 
     #if defined(_WOTER_DYNAMIC_DISPLACEMENT_ON)
         half dynFocus = max(dynCausticMod, -0.35h);
@@ -78,8 +82,9 @@ struct CausticBaseV2f
     float4 pos : SV_POSITION;
     float3 worldPos : TEXCOORD0;
     half3 worldNormal : TEXCOORD1;
-    float2 lightmapUv : TEXCOORD2;
-    UNITY_SHADOW_COORDS(3)
+    float4 lmAndPhases : TEXCOORD2;
+    half4 waveDir12 : TEXCOORD3;
+    UNITY_SHADOW_COORDS(4)
     UNITY_VERTEX_OUTPUT_STEREO
 };
 
@@ -94,8 +99,13 @@ CausticBaseV2f CausticVertBase(CausticBaseAppdata v)
     o.pos = UnityObjectToClipPos(v.vertex);
     o.worldNormal = (half3)UnityObjectToWorldNormal(v.normal);
     #if defined(LIGHTMAP_ON)
-        o.lightmapUv = v.uv1 * unity_LightmapST.xy + unity_LightmapST.zw;
+        o.lmAndPhases.xy = v.uv1 * unity_LightmapST.xy + unity_LightmapST.zw;
     #endif
+    float scale2 = _EnableWind > 0.5h ? 1.41f : 1.08f;
+    WoterCausticWaveFrame wf = ComputeCausticWaveFrame(
+        _WaveTiling, scale2, _Time.y + _AnimTimeOffset, _WaveSpeed, _BasinDepth, _WindAngleDeg, _EnableWind);
+    o.waveDir12 = wf.dir12;
+    o.lmAndPhases.zw = wf.phases12;
     UNITY_TRANSFER_SHADOW(o, v.uv1);
     return o;
 }
@@ -110,7 +120,7 @@ half4 CausticFragBase(CausticBaseV2f i) : SV_Target
 
     half3 bakedGi;
     half3 bakedDomDir;
-    EvaluateWoterBakedGi(i.lightmapUv, n, bakedGi, bakedDomDir);
+    EvaluateWoterBakedGi(i.lmAndPhases.xy, n, bakedGi, bakedDomDir);
 
     UNITY_LIGHT_ATTENUATION(atten, i, i.worldPos);
     half3 directColor = _LightColor0.rgb * (half)atten;
@@ -127,7 +137,8 @@ half4 CausticFragBase(CausticBaseV2f i) : SV_Target
 
     float3 causticDir = hasRealtimeSun ? primaryDir : (float3)bakedDomDir;
     half3 causticLightCol = hasRealtimeSun ? directColor : bakedGi;
-    half3 caustics = SampleProjectedCaustics(i.worldPos, n, causticDir, submergence) * causticLightCol;
+    WoterCausticWaveFrame wf = { i.waveDir12, i.lmAndPhases.zw };
+    half3 caustics = SampleProjectedCaustics(i.worldPos, n, causticDir, submergence, wf) * causticLightCol;
 
     half ndotl = saturate(dot(n, (half3)primaryDir));
     half3 litRgb = tintedAlbedo * (bakedGi + directColor * ndotl + caustics);
@@ -155,7 +166,9 @@ struct CausticAddV2f
     float4 pos : SV_POSITION;
     float3 worldPos : TEXCOORD0;
     half3 worldNormal : TEXCOORD1;
-    UNITY_LIGHTING_COORDS(2, 3)
+    half4 waveDir12 : TEXCOORD2;
+    float2 phases12 : TEXCOORD3;
+    UNITY_LIGHTING_COORDS(4, 5)
     UNITY_VERTEX_OUTPUT_STEREO
 };
 
@@ -169,6 +182,11 @@ CausticAddV2f CausticVertAdd(CausticAddAppdata v)
     o.worldPos = mul(unity_ObjectToWorld, v.vertex).xyz;
     o.pos = UnityObjectToClipPos(v.vertex);
     o.worldNormal = (half3)UnityObjectToWorldNormal(v.normal);
+    float scale2 = _EnableWind > 0.5h ? 1.41f : 1.08f;
+    WoterCausticWaveFrame wf = ComputeCausticWaveFrame(
+        _WaveTiling, scale2, _Time.y + _AnimTimeOffset, _WaveSpeed, _BasinDepth, _WindAngleDeg, _EnableWind);
+    o.waveDir12 = wf.dir12;
+    o.phases12 = wf.phases12;
     UNITY_TRANSFER_LIGHTING(o, float2(0.0f, 0.0f));
     return o;
 }
@@ -190,7 +208,8 @@ half4 CausticFragAdd(CausticAddV2f i) : SV_Target
 
     float3 lightDir = normalize(_WorldSpaceLightPos0.xyz - i.worldPos * _WorldSpaceLightPos0.w);
     half ndotl = saturate(dot(n, (half3)lightDir) * 0.80h + 0.20h);
-    half3 caustics = SampleProjectedCaustics(i.worldPos, n, lightDir, submergence);
+    WoterCausticWaveFrame wf = { i.waveDir12, i.phases12 };
+    half3 caustics = SampleProjectedCaustics(i.worldPos, n, lightDir, submergence, wf);
 
     half3 addRgb = tintedAlbedo * (ndotl + caustics) * lightCol;
     if (_WorldSpaceCameraPos.y < _WaterSurfaceY)

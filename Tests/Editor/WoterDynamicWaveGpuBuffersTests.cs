@@ -29,7 +29,7 @@ namespace Is.Pig.WoterShoder.Tests.Editor
                     SegmentParams = prms
                 });
 
-                Assert.AreEqual(2, buffers.TotalBlitDispatches);
+                Assert.AreEqual(1, buffers.TotalBlitDispatches);
             }
             finally
             {

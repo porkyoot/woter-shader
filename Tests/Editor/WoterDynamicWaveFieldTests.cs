@@ -73,8 +73,8 @@ namespace Is.Pig.WoterShoder.Tests.Editor
                     field.StepSimulation(0.0084f);
                 }
 
-                Assert.AreEqual(2, field.TotalBlitDispatches,
-                    "4 frames at 120 FPS must coalesce into exactly 1 simulation step (2 blits) at 30 Hz.");
+                Assert.AreEqual(1, field.TotalBlitDispatches,
+                    "4 frames at 120 FPS must coalesce into exactly 1 single-pass GPU blit at 30 Hz.");
             }
             finally
             {

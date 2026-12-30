@@ -7,10 +7,9 @@
 #include "WoterDynamicDisplacement.cginc"
 
 // =============================================================================
-// WoterShoder Indoor Pool Wall & Ceiling Caustic Pattern Projector
-// Projects silky, height-defocused upward-reflected catacaustics from WoterDistortionLUT.png:
-//   - DepthVolume mode (1 draw call for entire indoor pool room, VR SPS-I stereo safe)
-//   - SurfaceOverlay mode (0 depth texture reads for ultra-low-spec Quest worlds)
+// WoterShoder Indoor Pool Wall & Ceiling Caustic Pattern Projector (Low-End PC & Quest Optimized)
+// Precomputes dispersive wave directors/phases per-vertex (0 frag trig/sqrt/pow) and samples
+// only 2 tex2Dlod fetches per pixel with analytical slope-based prismatic dispersion.
 // =============================================================================
 
 UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
@@ -33,6 +32,8 @@ struct WoterProjectorV2f
 {
     float4 pos : SV_POSITION;
     float3 worldPos : TEXCOORD0;
+    half4 waveDir12 : TEXCOORD3;
+    float2 phases12 : TEXCOORD4;
     #if defined(_PROJECTORMODE_SURFACEOVERLAY)
         half3 worldNormal : TEXCOORD1;
     #else
@@ -51,6 +52,13 @@ WoterProjectorV2f WoterProjectorVert(WoterProjectorAppdata v)
 
     o.worldPos = mul(unity_ObjectToWorld, v.vertex).xyz;
     o.pos = UnityObjectToClipPos(v.vertex);
+
+    float projTiling = _WaveTiling * 0.72f;
+    float scale2 = _EnableWind > 0.5h ? 1.37f : 1.09f;
+    WoterCausticWaveFrame wf = ComputeCausticWaveFrame(
+        projTiling, scale2, _Time.y + _AnimTimeOffset, _WaveSpeed, _BasinDepth, _WindAngleDeg, _EnableWind);
+    o.waveDir12 = wf.dir12;
+    o.phases12 = wf.phases12;
 
     #if defined(_PROJECTORMODE_SURFACEOVERLAY)
         o.worldNormal = (half3)UnityObjectToWorldNormal(v.normal);
@@ -85,63 +93,44 @@ inline half3 EvaluateProjectorLightTint(out float3 activeLightDir)
     return (sunContribution + indoorBounce) * _CausticColor.rgb;
 }
 
-// Physical height-defocused reflected catacaustics: sharp near waterline (mip 0), silky on high ceilings (mip 2).
-inline half3 SampleReflectedWallCaustics(
+// Ultra-fast 2-tap height-defocused reflected catacaustics (0 frag trig, 0 sqrt, 0 pow).
+inline half3 SampleReflectedWallCausticsFast(
     float2 waterPlaneXz,
     float heightAboveWater,
-    float2 sunHoriz,
+    WoterCausticWaveFrame wf,
     half effectiveIntensity)
 {
     float projTiling = _WaveTiling * 0.72f;
-    float timeSec = _Time.y + _AnimTimeOffset;
     float mipLod = saturate(heightAboveWater * 0.38f) * 2.1f;
-    float2 disp = sunHoriz * ((float)_ChromaticDispersion * (1.0f + heightAboveWater * 0.20f));
-    bool hasWind = _EnableWind > 0.5h;
+    float2 uv1 = WoterWorldToWaveFrame(waterPlaneXz * projTiling, (float2)wf.dir12.xy);
 
     #if defined(_WOTER_ANIMATION_ON)
-        float2 d1, d2, d3;
-        ComputeWoterOctaveDirectors(_WindAngleDeg, _EnableWind, d1, d2, d3);
-        if (!hasWind) d2 = float2(-0.8660254f, 0.5f);
-
+        bool hasWind = _EnableWind > 0.5h;
         float scale2 = hasWind ? 1.37f : 1.09f;
-        float r1 = WoterDispersiveUvRate(projTiling, _BasinDepth, _WaveSpeed);
-        float r2 = WoterDispersiveUvRate(projTiling * scale2, _BasinDepth, _WaveSpeed);
-
-        float2 uv1 = WoterWorldToWaveFrame(waterPlaneXz * projTiling, d1);
-        uv1.x -= frac(r1 * timeSec);
+        uv1.x -= wf.phases12.x;
 
         half4 center1 = tex2Dlod(_DistortionLUT, float4(uv1, 0.0f, mipLod));
-        float2 snellWarp = (float2)(DecodeWoterSlope(center1.rg, _LutMaxSlope) * 0.050h);
+        half2 slope1 = DecodeWoterSlope(center1.rg, _LutMaxSlope);
+        float2 uv2 = WoterWorldToWaveFrame(waterPlaneXz * (projTiling * scale2), (float2)wf.dir12.zw)
+                   + float2(0.41f, 0.29f) - (float2)(slope1 * 0.050h);
+        uv2.x -= wf.phases12.y;
 
-        float2 uv2 = WoterWorldToWaveFrame(waterPlaneXz * (projTiling * scale2), d2) + float2(0.41f, 0.29f) - snellWarp;
-        uv2.x -= frac(r2 * timeSec);
-
-        half3 c1 = half3(
-            DecodeWoterCaustic(tex2Dlod(_DistortionLUT, float4(uv1 + disp, 0.0f, mipLod)).a, _LutMaxCaustic),
-            DecodeWoterCaustic(center1.a, _LutMaxCaustic),
-            DecodeWoterCaustic(tex2Dlod(_DistortionLUT, float4(uv1 - disp, 0.0f, mipLod)).a, _LutMaxCaustic));
-
-        half3 c2 = half3(
-            DecodeWoterCaustic(tex2Dlod(_DistortionLUT, float4(uv2 + disp, 0.0f, mipLod)).a, _LutMaxCaustic),
-            DecodeWoterCaustic(tex2Dlod(_DistortionLUT, float4(uv2, 0.0f, mipLod)).a, _LutMaxCaustic),
-            DecodeWoterCaustic(tex2Dlod(_DistortionLUT, float4(uv2 - disp, 0.0f, mipLod)).a, _LutMaxCaustic));
-
-        half3 blended = abs(_WaveSpeed) > 1e-4f
-            ? (0.45h * (c1 + c2) + 0.55h * sqrt(max(c1 * c2, 0.0h)) * 1.15h)
-            : c1;
+        half c1 = DecodeWoterCaustic(center1.a, _LutMaxCaustic);
+        half c2 = DecodeWoterCaustic(tex2Dlod(_DistortionLUT, float4(uv2, 0.0f, mipLod)).a, _LutMaxCaustic);
+        half blended = abs(_WaveSpeed) > 1e-4f ? (0.48h * (c1 + c2) + 0.30h * (c1 * c2)) : c1;
+        // Analytical chromatic tint shift from wave slope avoids 4 extra tex2Dlod fetches.
+        half prismShift = (slope1.x - slope1.y) * (_ChromaticDispersion * 42.0h);
     #else
-        float rad = hasWind ? (_WindAngleDeg * (WOTER_ANIM_PI / 180.0f)) : 0.0f;
-        float2 d1 = float2(cos(rad), sin(rad));
-        float2 uv1 = WoterWorldToWaveFrame(waterPlaneXz * projTiling, d1);
-        half3 blended = half3(
-            DecodeWoterCaustic(tex2Dlod(_DistortionLUT, float4(uv1 + disp, 0.0f, mipLod)).a, _LutMaxCaustic),
-            DecodeWoterCaustic(tex2Dlod(_DistortionLUT, float4(uv1, 0.0f, mipLod)).a, _LutMaxCaustic),
-            DecodeWoterCaustic(tex2Dlod(_DistortionLUT, float4(uv1 - disp, 0.0f, mipLod)).a, _LutMaxCaustic));
+        half4 center1 = tex2Dlod(_DistortionLUT, float4(uv1, 0.0f, mipLod));
+        half2 slope1 = DecodeWoterSlope(center1.rg, _LutMaxSlope);
+        half blended = DecodeWoterCaustic(center1.a, _LutMaxCaustic);
+        half prismShift = (slope1.x - slope1.y) * (_ChromaticDispersion * 42.0h);
     #endif
 
-    // Silky reflected-bounce curve: keeps bright focal ribbons crisp without harsh black holes.
-    half3 ribbons = pow(saturate(max(blended - 0.52h, 0.0h) * 0.62h), 1.25h) + 0.04h * saturate(blended * 0.45h);
-    half3 scaled = ribbons * effectiveIntensity;
+    half baseVal = saturate(max(blended - 0.52h, 0.0h) * 0.62h);
+    half ribbon = baseVal * (0.82h + 0.18h * baseVal) + 0.04h * saturate(blended * 0.45h);
+    half3 prismatic = max(half3(ribbon + prismShift, ribbon, ribbon - prismShift), 0.0h);
+    half3 scaled = prismatic * effectiveIntensity;
     return scaled / (1.0h + scaled * 0.85h);
 }
 
@@ -188,18 +177,17 @@ half4 WoterProjectorFrag(WoterProjectorV2f i) : SV_Target
     half totalMask = boxMask * bounceMask * waterlineFade * heightDecay;
     if (totalMask <= 1e-4h) return half4(0.0h, 0.0h, 0.0h, 0.0h);
 
-    // Orthogonal wall-normal projection prevents diagonal stretching on side walls under oblique sun angles.
     float reflY = max(abs(activeLightDir.y), 0.35f);
     float verticalWallWeight = 1.0f - saturate(abs((float)surfNormal.y));
     float2 sunShift = activeLightDir.xz * (heightAboveWater / reflY) * lerp(0.75f, 0.28f, verticalWallWeight);
     float2 wallOrtho = (float2)(-surfNormal.xz) * (heightAboveWater * 0.90f * verticalWallWeight);
     float2 waterPlaneXz = surfWorldPos.xz + sunShift + wallOrtho;
 
-    float2 sunHoriz = normalize(activeLightDir.xz + float2(1e-4f, 1e-4f));
     half effectiveIntensity = _CausticIntensity * clamp(_RippleStrength, 0.0h, 1.5h);
     half dynCausticMod = ApplyWoterDynamicCaustics(
         waterPlaneXz, _DynamicWaveStrength, (half)min(heightAboveWater * 0.30f, 0.75f), waterPlaneXz);
-    half3 caustics = SampleReflectedWallCaustics(waterPlaneXz, heightAboveWater, sunHoriz, effectiveIntensity);
+    WoterCausticWaveFrame wf = { i.waveDir12, i.phases12 };
+    half3 caustics = SampleReflectedWallCausticsFast(waterPlaneXz, heightAboveWater, wf, effectiveIntensity);
 
     #if defined(_WOTER_DYNAMIC_DISPLACEMENT_ON)
         half dynBoost = max(dynCausticMod, -0.30h);

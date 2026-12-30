@@ -25,12 +25,13 @@ struct WoterBaseV2f
 {
     float4 pos : SV_POSITION;
     float4 animUv12 : TEXCOORD0;
-    float4 animUv3AndLm : TEXCOORD1;
+    half4 waveDir12 : TEXCOORD1;
     half3 worldNormal : TEXCOORD2;
     float3 worldPos : TEXCOORD3;
-    UNITY_SHADOW_COORDS(4)
+    float2 lightmapUv : TEXCOORD4;
+    UNITY_SHADOW_COORDS(5)
     #if defined(_REFLECTIONMODE_FULLMIRROR)
-        float4 mirrorProj : TEXCOORD5;
+        float4 mirrorProj : TEXCOORD6;
     #endif
     UNITY_VERTEX_OUTPUT_STEREO
 };
@@ -51,10 +52,10 @@ WoterBaseV2f WoterVertBase(WoterBaseAppdata v)
     WoterAnimatedUvs uvs = ComputeAnimatedSurfaceUvs(
         o.worldPos.xz, _WaveTiling, timeSec, _WaveSpeed, _BasinDepth, _WindAngleDeg, _EnableWind);
     o.animUv12 = uvs.uv12;
-    o.animUv3AndLm.xy = uvs.uv3;
+    o.waveDir12 = uvs.dir12;
 
     #if defined(LIGHTMAP_ON)
-        o.animUv3AndLm.zw = v.uv1 * unity_LightmapST.xy + unity_LightmapST.zw;
+        o.lightmapUv = v.uv1 * unity_LightmapST.xy + unity_LightmapST.zw;
     #endif
     #if defined(_REFLECTIONMODE_FULLMIRROR)
         o.mirrorProj = ComputeNonStereoScreenPos(o.pos);
@@ -67,13 +68,10 @@ half4 WoterFragBase(WoterBaseV2f i, fixed facing : VFACE) : SV_Target
 {
     UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
 
-    WoterAnimatedUvs uvs;
-    uvs.uv12 = i.animUv12;
-    uvs.uv3 = i.animUv3AndLm.xy;
-
+    WoterAnimatedUvs uvs = { i.animUv12, i.waveDir12 };
     half2 combinedSlope;
     half waveHeight;
-    SampleAnimatedSurfaceLut(_DistortionLUT, uvs, _WindAngleDeg, _EnableWind, _LutMaxSlope, _OrbitalWarp, combinedSlope, waveHeight);
+    SampleAnimatedSurfaceLut(_DistortionLUT, uvs, _EnableWind, _LutMaxSlope, _OrbitalWarp, combinedSlope, waveHeight);
     ApplyWoterDynamicSurface(i.worldPos.xz, _DynamicWaveStrength, combinedSlope, waveHeight);
 
     bool frontFace = facing >= 0.0;
@@ -84,7 +82,7 @@ half4 WoterFragBase(WoterBaseV2f i, fixed facing : VFACE) : SV_Target
 
     half3 bakedGi;
     half3 bakedDomDir;
-    EvaluateWoterBakedGi(i.animUv3AndLm.zw, n, bakedGi, bakedDomDir);
+    EvaluateWoterBakedGi(i.lightmapUv, n, bakedGi, bakedDomDir);
     bakedGi = max(bakedGi, half3(_MinAmbientFloor, _MinAmbientFloor, _MinAmbientFloor));
 
     UNITY_LIGHT_ATTENUATION(atten, i, i.worldPos);
@@ -119,20 +117,19 @@ half4 WoterFragBase(WoterBaseV2f i, fixed facing : VFACE) : SV_Target
     }
 
     half cosThetaI = max(saturate(dot(n, v)), geomCosI * 0.42h);
-    half fresnel = EvaluateDielectricFresnel(cosThetaI, rcp(_WaterIOR));
+    half fresnel = EvaluateAirToWaterFresnelFast(cosThetaI, rcp(_WaterIOR));
     half volumeOpacity = saturate(1.0h - exp2(-1.442695h * (_OpticalDepth / geomCosI)));
     half3 waterAlbedo = lerp(downAlbedo, _OutColor.rgb, volumeOpacity);
 
     WoterSurfaceInput surf = { i.worldPos, uvs.uv12.xy, geomN, n, v, waveHeight, fresnel, true };
 
-    half4 directLit = EvaluateWoterDirectLight(
+    half3 glintAndMieOnly;
+    half4 bodyDirect = EvaluateWoterDirectLightSplit(
         surf, activeDir, activeLightCol, waterAlbedo,
-        _CrestScatterColor.rgb, _CrestScatterStrength, activeGlint, _SunRoughness);
-    half4 glintAndMieOnly = EvaluateWoterDirectLight(
-        surf, activeDir, activeLightCol, half3(0, 0, 0), half3(0, 0, 0), 0.0h, activeGlint, _SunRoughness);
+        _CrestScatterColor.rgb, _CrestScatterStrength, activeGlint, _SunRoughness, glintAndMieOnly);
 
     half3 effectiveGi = bakedGi * (hasRealtimeSun ? (0.35h + 0.60h * sunElevationFactor) : 0.75h);
-    half3 litWaterBody = waterAlbedo * effectiveGi + (directLit.rgb - glintAndMieOnly.rgb);
+    half3 litWaterBody = waterAlbedo * effectiveGi + bodyDirect.rgb;
     float4 mirrorProj = float4(0.0f, 0.0f, 0.0f, 1.0f);
     #if defined(_REFLECTIONMODE_FULLMIRROR)
         mirrorProj = i.mirrorProj;
@@ -146,7 +143,7 @@ half4 WoterFragBase(WoterBaseV2f i, fixed facing : VFACE) : SV_Target
     half alpha = saturate(1.0h - totalTransmittance * (1.0h - _OutColor.a * 0.12h));
     half reflWeight = saturate(fresnel / max(alpha, 0.08h)) * 0.85h;
 
-    return half4(lerp(litWaterBody, envSkyRgb, reflWeight) + glintAndMieOnly.rgb, saturate(alpha + directLit.a));
+    return half4(lerp(litWaterBody, envSkyRgb, reflWeight) + glintAndMieOnly, saturate(alpha + bodyDirect.a));
 }
 
 struct WoterAddAppdata
@@ -160,7 +157,7 @@ struct WoterAddV2f
 {
     float4 pos : SV_POSITION;
     float4 animUv12 : TEXCOORD0;
-    float2 animUv3 : TEXCOORD1;
+    half4 waveDir12 : TEXCOORD1;
     half3 worldNormal : TEXCOORD2;
     float3 worldPos : TEXCOORD3;
     UNITY_LIGHTING_COORDS(4, 5)
@@ -183,7 +180,7 @@ WoterAddV2f WoterVertAdd(WoterAddAppdata v)
     WoterAnimatedUvs uvs = ComputeAnimatedSurfaceUvs(
         o.worldPos.xz, _WaveTiling, timeSec, _WaveSpeed, _BasinDepth, _WindAngleDeg, _EnableWind);
     o.animUv12 = uvs.uv12;
-    o.animUv3 = uvs.uv3;
+    o.waveDir12 = uvs.dir12;
     UNITY_TRANSFER_LIGHTING(o, float2(0.0f, 0.0f));
     return o;
 }
@@ -199,10 +196,10 @@ half4 WoterFragAdd(WoterAddV2f i, fixed facing : VFACE) : SV_Target
         return half4(0.0h, 0.0h, 0.0h, 0.0h);
     }
 
-    WoterAnimatedUvs uvs = { i.animUv12, i.animUv3 };
+    WoterAnimatedUvs uvs = { i.animUv12, i.waveDir12 };
     half2 combinedSlope;
     half waveHeight;
-    SampleAnimatedSurfaceLut(_DistortionLUT, uvs, _WindAngleDeg, _EnableWind, _LutMaxSlope, _OrbitalWarp, combinedSlope, waveHeight);
+    SampleAnimatedSurfaceLut(_DistortionLUT, uvs, _EnableWind, _LutMaxSlope, _OrbitalWarp, combinedSlope, waveHeight);
     ApplyWoterDynamicSurface(i.worldPos.xz, _DynamicWaveStrength, combinedSlope, waveHeight);
 
     bool frontFace = facing >= 0.0;
@@ -229,17 +226,18 @@ half4 WoterFragAdd(WoterAddV2f i, fixed facing : VFACE) : SV_Target
     }
 
     half cosThetaI = max(saturate(dot(n, v)), geomCosI * 0.42h);
-    half fresnel = EvaluateDielectricFresnel(cosThetaI, rcp(_WaterIOR));
+    half fresnel = EvaluateAirToWaterFresnelFast(cosThetaI, rcp(_WaterIOR));
     half volumeOpacity = saturate(1.0h - exp2(-1.442695h * (_OpticalDepth / geomCosI)));
     half baseAlpha = saturate(1.0h - (1.0h - fresnel) * (1.0h - max(volumeOpacity, _DownColor.a)));
 
     WoterSurfaceInput surf = { i.worldPos, uvs.uv12.xy, geomN, n, v, waveHeight, fresnel, true };
     half3 waterAlbedo = lerp(_DownColor.rgb, _OutColor.rgb, volumeOpacity);
-    half4 addLit = EvaluateWoterDirectLight(
+    half3 addGlint;
+    half4 addBody = EvaluateWoterDirectLightSplit(
         surf, lightDir, lightColor, waterAlbedo * baseAlpha,
-        _CrestScatterColor.rgb * baseAlpha, _CrestScatterStrength, _SunGlintIntensity, _SunRoughness);
+        _CrestScatterColor.rgb * baseAlpha, _CrestScatterStrength, _SunGlintIntensity, _SunRoughness, addGlint);
 
-    return half4(addLit.rgb, 0.0h);
+    return half4(addBody.rgb + addGlint, 0.0h);
 }
 
 #endif

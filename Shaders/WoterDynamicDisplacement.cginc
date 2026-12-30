@@ -45,7 +45,9 @@ inline void SampleWoterDynamicLut(
             half scale = strength * _WoterDynamicFade;
             dynSlope = d.rg * scale;
             dynHeight = d.b * scale;
-            dynCausticMod = d.a * scale;
+            // Analytical crest-focus caustic modulation derived directly from height & slope (0 extra RT pass!).
+            half rawFocus = clamp(d.b * 2.20h + dot(d.rg, d.rg) * 0.65h, -0.45h, 2.50h);
+            dynCausticMod = rawFocus * scale;
         }
     #endif
 }
