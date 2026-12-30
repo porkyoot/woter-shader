@@ -5,8 +5,7 @@
     "UdonSharp.Runtime",
     "VRC.SDKBase",
     "VRC.SDK3",
-    "VRC.Udon",
-    "Is.Pig.Ui.Runtime"
+    "VRC.Udon"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],
@@ -15,15 +14,8 @@
   "precompiledReferences": [],
   "autoReferenced": true,
   "defineConstraints": [
-    "UDONSHARP",
-    "WOTER_HAS_PIGUI"
+    "UDONSHARP"
   ],
-  "versionDefines": [
-    {
-      "name": "is.pig.ui",
-      "expression": "1.0.0",
-      "define": "WOTER_HAS_PIGUI"
-    }
-  ],
+  "versionDefines": [],
   "noEngineReferences": false
 }

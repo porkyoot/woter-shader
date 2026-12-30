@@ -1,0 +1,30 @@
+{
+  "name": "Is.Pig.WoterShoder.Udon.PigUi",
+  "rootNamespace": "Is.Pig.WoterShoder.Udon.PigUi",
+  "references": [
+    "UdonSharp.Runtime",
+    "VRC.SDKBase",
+    "VRC.SDK3",
+    "VRC.Udon",
+    "Is.Pig.Ui.Runtime",
+    "Is.Pig.WoterShoder.Udon"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [
+    "UDONSHARP",
+    "WOTER_HAS_PIGUI"
+  ],
+  "versionDefines": [
+    {
+      "name": "is.pig.ui",
+      "expression": "1.0.0",
+      "define": "WOTER_HAS_PIGUI"
+    }
+  ],
+  "noEngineReferences": false
+}

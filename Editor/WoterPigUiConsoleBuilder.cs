@@ -23,16 +23,17 @@ namespace Is.Pig.WoterShoder.Editor
     }
 
     /// <summary>
-    /// Builds the modular, reskinnable PiGUI 3D Water Control Console prefab (Prefabs/WoterControlConsole.prefab)
-    /// featuring a 5-tier Performance Slider, 40 FPS Auto-Scaler toggle, and Fine Custom Controls on top.
-    /// Automatically uses is.pig.ui Atoms when installed and accepts WoterControlSkinProfile overrides.
+    /// Builds the modular, reskinnable Water Control Console prefab (Prefabs/WoterControlConsole.prefab)
+    /// featuring a 5-tier Performance Slider, 40 FPS Auto-Scaler, and Fine Custom Controls on top.
+    /// is.pig.ui is strictly optional: uses PiGUI 3D Atoms + WoterPigUiAdapter when installed, and
+    /// falls back cleanly to core UdonSharp / WoterAdaptiveQualityController when PiGUI is absent.
     /// </summary>
     public static class WoterPigUiConsoleBuilder
     {
         public const string ConsolePrefabFileName = "WoterControlConsole.prefab";
         public const string PigUiAtomFolder = "Packages/is.pig.ui/Prefabs/Atoms";
 
-        [MenuItem("Tools/WoterShoder/Build PiGUI Water Control Console Prefab")]
+        [MenuItem("Tools/WoterShoder/Build Water Control Console Prefab (PiGUI Optional)")]
         public static void BuildConsoleMenu()
         {
             string pkgRoot = WoterPrefabBuilder.ResolvePackageAssetRoot();
@@ -75,7 +76,7 @@ namespace Is.Pig.WoterShoder.Editor
         {
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
                 pkgRoot + "/Prefabs/" + ConsolePrefabFileName);
-            bool needsPigUiRebuild = WoterPigUiUdonBinder.IsPigUiAndUdonAvailable()
+            bool needsPigUiRebuild = WoterPigUiUdonBinder.IsOptionalPigUiAvailable()
                 && (prefab == null || prefab.transform.Find("ConsoleChassis") == null);
             if (prefab == null || needsPigUiRebuild) prefab = BuildConsolePrefab(pkgRoot, null);
 
@@ -172,38 +173,18 @@ namespace Is.Pig.WoterShoder.Editor
 
             WoterAdaptiveQualityController fallbackCtrl = root.AddComponent<WoterAdaptiveQualityController>();
             fallbackCtrl.ConfigureTargets(surfaceMat, floorMat, projMat, null);
-            if (!WoterPigUiUdonBinder.IsPigUiAndUdonAvailable()) return;
+            if (!WoterPigUiUdonBinder.IsCoreUdonAvailable()) return;
 
             Component qualityUdon = WoterPigUiUdonBinder.TryAddUdonBehaviour(root, WoterPigUiUdonBinder.QualityControllerTypeName);
             Component fineUdon = WoterPigUiUdonBinder.TryAddUdonBehaviour(root, WoterPigUiUdonBinder.FineControlsTypeName);
             if (qualityUdon == null || fineUdon == null) return;
 
-            WoterPigUiUdonBinder.SetField(qualityUdon, "performanceSlider", WoterPigUiUdonBinder.FindPigUiComponent(s.PerformanceSlider));
-            WoterPigUiUdonBinder.SetField(qualityUdon, "autoFpsSwitch", WoterPigUiUdonBinder.FindPigUiComponent(s.AutoFpsSwitch));
-            WoterPigUiUdonBinder.SetField(qualityUdon, "statusLedLabel", WoterPigUiUdonBinder.FindPigUiComponent(s.StatusLed));
             WoterPigUiUdonBinder.SetField(qualityUdon, "fineControls", fineUdon);
             WoterPigUiUdonBinder.SetField(fineUdon, "qualityController", qualityUdon);
             WoterPigUiUdonBinder.SetObjectArray(fineUdon, "waterMaterials", new UnityEngine.Object[] { surfaceMat, floorMat, projMat });
 
-            GameObject[] fineSwitches = { s.WaveMotionSwitch, s.DynamicWakesSwitch, s.ShadowsSwitch, s.ProjectorSwitch, s.FullMirrorSwitch };
-            string[] swFields = { "waveMotionSwitch", "dynamicWakesSwitch", "shadowsSwitch", "projectorSwitch", "fullMirrorSwitch" };
-            for (int i = 0; i < fineSwitches.Length; i++)
-            {
-                WoterPigUiUdonBinder.SetField(fineUdon, swFields[i], WoterPigUiUdonBinder.FindPigUiComponent(fineSwitches[i]));
-                WoterPigUiUdonBinder.WirePigUiControlEvent(fineSwitches[i], fineUdon, "onToggleEvent", "OnFineSwitchChanged");
-            }
-
-            GameObject[] fineSliders = { s.RippleSlider, s.ReflectionSlider, s.IorSlider, s.ViscositySlider };
-            string[] slFields = { "rippleSlider", "reflectionSlider", "iorSlider", "viscositySlider" };
-            for (int i = 0; i < fineSliders.Length; i++)
-            {
-                WoterPigUiUdonBinder.SetField(fineUdon, slFields[i], WoterPigUiUdonBinder.FindPigUiComponent(fineSliders[i]));
-                WoterPigUiUdonBinder.WirePigUiControlEvent(fineSliders[i], fineUdon, "onValueChangedEvent", "OnFineSliderChanged");
-            }
-
-            WoterPigUiUdonBinder.WirePigUiControlEvent(s.PerformanceSlider, qualityUdon, "onValueChangedEvent", "OnPerformanceSliderChanged");
-            WoterPigUiUdonBinder.WirePigUiControlEvent(s.AutoFpsSwitch, qualityUdon, "onToggleEvent", "OnAutoFpsToggled");
-            WoterPigUiUdonBinder.WirePigUiControlEvent(s.ResetButton, qualityUdon, "customEventName", "OnResetPressed");
+            if (!WoterPigUiUdonBinder.IsOptionalPigUiAvailable()) return;
+            WoterPigUiUdonBinder.WireOptionalPigUiAdapter(root, qualityUdon, fineUdon, s);
         }
 
         private static void BindSceneObjectTargets(GameObject consoleInst, Transform showcaseRoot, GameObject projectorObj)

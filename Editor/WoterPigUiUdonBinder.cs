@@ -6,20 +6,25 @@ using UnityEngine;
 namespace Is.Pig.WoterShoder.Editor
 {
     /// <summary>
-    /// Reflection-based binder connecting PiGUI controls (PigUiSlider, PigUiSwitch, PigUiButton,
-    /// PigUiLedLabel, PigUiLabel) to UdonSharp WoterPigUiQualityController and WoterPigUiFineControls
-    /// without requiring hard compile-time VRCSDK/PiGUI dependencies in non-VRChat projects.
+    /// Reflection-based binder connecting core VRChat UdonSharp controllers (zero PiGUI dependency)
+    /// and optional is.pig.ui 3D controls (WoterPigUiAdapter) without hard compile-time dependencies.
     /// </summary>
     public static class WoterPigUiUdonBinder
     {
-        public const string QualityControllerTypeName = "Is.Pig.WoterShoder.Udon.WoterPigUiQualityController, Is.Pig.WoterShoder.Udon";
-        public const string FineControlsTypeName = "Is.Pig.WoterShoder.Udon.WoterPigUiFineControls, Is.Pig.WoterShoder.Udon";
+        public const string QualityControllerTypeName = "Is.Pig.WoterShoder.Udon.WoterQualityUdonController, Is.Pig.WoterShoder.Udon";
+        public const string FineControlsTypeName = "Is.Pig.WoterShoder.Udon.WoterFineControlsUdon, Is.Pig.WoterShoder.Udon";
+        public const string PigUiAdapterTypeName = "Is.Pig.WoterShoder.Udon.PigUi.WoterPigUiAdapter, Is.Pig.WoterShoder.Udon.PigUi";
         public const string UdonSharpEditorUtilTypeName = "UdonSharpEditor.UdonSharpEditorUtility, UdonSharp.Editor";
 
-        public static bool IsPigUiAndUdonAvailable()
+        public static bool IsCoreUdonAvailable()
         {
             return Type.GetType(QualityControllerTypeName) != null
                 && Type.GetType(FineControlsTypeName) != null;
+        }
+
+        public static bool IsOptionalPigUiAvailable()
+        {
+            return IsCoreUdonAvailable() && Type.GetType(PigUiAdapterTypeName) != null;
         }
 
         public static Component TryAddUdonBehaviour(GameObject target, string fullTypeName)
@@ -48,8 +53,7 @@ namespace Is.Pig.WoterShoder.Editor
 
             MethodInfo getBacking = udonUtil.GetMethod("GetBackingUdonBehaviour", BindingFlags.Public | BindingFlags.Static);
             if (getBacking == null) return udonSharpBehaviour;
-            object backing = getBacking.Invoke(null, new object[] { udonSharpBehaviour });
-            return backing as UnityEngine.Object;
+            return getBacking.Invoke(null, new object[] { udonSharpBehaviour }) as UnityEngine.Object;
         }
 
         public static void SetField(UnityEngine.Object target, string fieldName, object value)
@@ -117,6 +121,43 @@ namespace Is.Pig.WoterShoder.Editor
             }
 
             return null;
+        }
+
+        public static void WireOptionalPigUiAdapter(
+            GameObject root,
+            Component qualityUdon,
+            Component fineUdon,
+            WoterConsoleControlSlots s)
+        {
+            Component adapter = TryAddUdonBehaviour(root, PigUiAdapterTypeName);
+            if (adapter == null) return;
+
+            SetField(qualityUdon, "externalUiBridge", ResolveBackingUdon(adapter));
+            SetField(adapter, "qualityController", qualityUdon);
+            SetField(adapter, "fineControls", fineUdon);
+            SetField(adapter, "performanceSlider", FindPigUiComponent(s.PerformanceSlider));
+            SetField(adapter, "autoFpsSwitch", FindPigUiComponent(s.AutoFpsSwitch));
+            SetField(adapter, "statusLedLabel", FindPigUiComponent(s.StatusLed));
+
+            GameObject[] sw = { s.WaveMotionSwitch, s.DynamicWakesSwitch, s.ShadowsSwitch, s.ProjectorSwitch, s.FullMirrorSwitch };
+            string[] swFields = { "waveMotionSwitch", "dynamicWakesSwitch", "shadowsSwitch", "projectorSwitch", "fullMirrorSwitch" };
+            for (int i = 0; i < sw.Length; i++)
+            {
+                SetField(adapter, swFields[i], FindPigUiComponent(sw[i]));
+                WirePigUiControlEvent(sw[i], adapter, "onToggleEvent", "OnFineSwitchChanged");
+            }
+
+            GameObject[] sl = { s.RippleSlider, s.ReflectionSlider, s.IorSlider, s.ViscositySlider };
+            string[] slFields = { "rippleSlider", "reflectionSlider", "iorSlider", "viscositySlider" };
+            for (int i = 0; i < sl.Length; i++)
+            {
+                SetField(adapter, slFields[i], FindPigUiComponent(sl[i]));
+                WirePigUiControlEvent(sl[i], adapter, "onValueChangedEvent", "OnFineSliderChanged");
+            }
+
+            WirePigUiControlEvent(s.PerformanceSlider, adapter, "onValueChangedEvent", "OnPerformanceSliderChanged");
+            WirePigUiControlEvent(s.AutoFpsSwitch, adapter, "onToggleEvent", "OnAutoFpsToggled");
+            WirePigUiControlEvent(s.ResetButton, adapter, "customEventName", "OnResetPressed");
         }
     }
 }
